@@ -11,12 +11,15 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from app.config import get_settings
+from app.llm.local_llm import GroqRateLimitError
 
 logger = logging.getLogger(__name__)
 from app.graph.legal_workflow import graph
+from app.graph.access import authenticated_graph_access
 from app.mcp.tools import check_official_source
 from app.models.schemas import ChatRequest, ChatResponse, CitationItem, WorkflowTraceItem
-from app.services import stats_service, workflow_service
+from app.services import chat_memory, stats_service, workflow_service
+from app.security import Principal
 
 PHASES: list[tuple[str, str]] = [
     ("analyze", "Analyse de votre question…"),
@@ -60,9 +63,12 @@ def _map_trace(raw: list[dict[str, Any]]) -> list[WorkflowTraceItem]:
     return items
 
 
-async def run_chat(body: ChatRequest) -> ChatResponse:
+async def run_chat(body: ChatRequest, principal: Principal | None = None) -> ChatResponse:
+    if principal is None or not principal.subject:
+        raise ValueError("Identité utilisateur requise")
     settings = get_settings()
     conv = body.conversation_id or str(uuid.uuid4())
+    history = await asyncio.to_thread(chat_memory.recent_turns, principal.subject, conv) if body.conversation_id else []
     initial: dict[str, Any] = {
         "user_query": body.message,
         "mode": body.mode,
@@ -71,14 +77,16 @@ async def run_chat(body: ChatRequest) -> ChatResponse:
         "text_a": body.text_a,
         "text_b": body.text_b,
         "context_text": body.context_text,
+        "chat_history": history,
     }
-    result = await graph.ainvoke(initial)
+    with authenticated_graph_access(principal):
+        result = await graph.ainvoke(initial)
     trace = result.get("workflow_trace") or []
     try:
         workflow_service.save_trace(
             conv,
             trace,
-            {k: v for k, v in result.items() if k != "workflow_trace"},
+            {"query_type": result.get("query_type"), "confidence_score": result.get("confidence_score")},
         )
     except OSError as e:
         logger.exception("Impossible de persister la trace workflow pour %s", conv)
@@ -86,18 +94,24 @@ async def run_chat(body: ChatRequest) -> ChatResponse:
 
     vr = result.get("verification_result") or {}
     verified_ok = vr.get("status") != "failed"
-    stats_service.record_question(result.get("query_type"), verified_ok, body.message)
+    stats_service.record_question(result.get("query_type"), verified_ok, "")
 
     citations = _map_citations(result.get("citations") or [])
-    return ChatResponse(
+    response = ChatResponse(
         answer=result.get("final_answer") or "",
         query_type=str(result.get("query_type") or "legal_question"),
         citations=citations,
         confidence_score=float(result.get("confidence_score") or 0.0),
         workflow_trace=_map_trace(trace),
         llm_model=settings.llm_model,
+        source_policy="groq-api" if settings.llm_provider == "groq" else "local-llamacpp",
         conversation_id=conv,
     )
+    await asyncio.to_thread(
+        chat_memory.save_turn, principal.subject, conv, body.message,
+        response.model_dump(mode="json", by_alias=True),
+    )
+    return response
 
 
 def _chunk_answer(text: str) -> list[str]:
@@ -117,9 +131,9 @@ def _chunk_answer(text: str) -> list[str]:
     return chunks
 
 
-async def stream_chat_events(body: ChatRequest) -> AsyncIterator[str]:
+async def stream_chat_events(body: ChatRequest, principal: Principal | None = None) -> AsyncIterator[str]:
     """SSE : phases multi-agent puis streaming token par token de la réponse."""
-    task = asyncio.create_task(run_chat(body))
+    task = asyncio.create_task(run_chat(body, principal))
     phase_idx = 0
 
     try:
@@ -141,7 +155,15 @@ async def stream_chat_events(body: ChatRequest) -> AsyncIterator[str]:
 
         payload = result.model_dump(mode="json", by_alias=True)
         yield f"data: {json.dumps({'type': 'done', 'data': payload}, ensure_ascii=False)}\n\n"
-    except Exception as e:
+    except GroqRateLimitError:
         if not task.done():
             task.cancel()
-        yield f"data: {json.dumps({'type': 'error', 'message': str(e)}, ensure_ascii=False)}\n\n"
+        yield f"data: {json.dumps({'type': 'error', 'message': 'Quota Groq atteint, réessayez plus tard'}, ensure_ascii=False)}\n\n"
+    except Exception:
+        if not task.done():
+            task.cancel()
+        logger.exception("Chat streaming failed")
+        yield f"data: {json.dumps({'type': 'error', 'message': 'Service temporairement indisponible'}, ensure_ascii=False)}\n\n"
+    finally:
+        if not task.done():
+            task.cancel()

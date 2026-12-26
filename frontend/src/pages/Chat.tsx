@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { jsPDF } from "jspdf";
-import { Copy, FileDown, RotateCcw } from "lucide-react";
+import { Copy, FileDown, RotateCcw, Trash2 } from "lucide-react";
 import { AgentTypingIndicator } from "@/components/chat/AgentTypingIndicator";
 import { ChatComposer } from "@/components/chat/ChatComposer";
 import { MessageCard } from "@/components/chat/MessageCard";
@@ -10,7 +10,7 @@ import { ChecklistView } from "@/components/ChecklistView";
 import { LegalAnswer } from "@/components/LegalAnswer";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
-import { streamChat } from "@/services/api";
+import { deleteChatHistory, getChatHistory, streamChat } from "@/services/api";
 import type { ChatMode, ChatResponse } from "@/types";
 
 type Turn = { role: "user" | "assistant"; text: string; data?: ChatResponse };
@@ -19,7 +19,8 @@ const CONVERSATION_STORAGE_KEY = "mourchid.conversationId";
 
 function readStoredConversationId(): string | undefined {
   try {
-    return sessionStorage.getItem(CONVERSATION_STORAGE_KEY) || undefined;
+    const value = sessionStorage.getItem(CONVERSATION_STORAGE_KEY);
+    return value && value !== "new" ? value : undefined;
   } catch {
     return undefined;
   }
@@ -36,6 +37,36 @@ export function Chat() {
   const [isStreaming, setIsStreaming] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (sessionStorage.getItem(CONVERSATION_STORAGE_KEY) === "new") return;
+    const storedId = readStoredConversationId();
+    const restore = async () => {
+      try {
+        let history;
+        try {
+          history = await getChatHistory(storedId);
+        } catch {
+          history = await getChatHistory();
+        }
+        if (cancelled) return;
+        setTurns(history.turns);
+        const previous = [...history.turns].reverse().find((turn) => turn.role === "assistant");
+        setLast(previous?.data ?? null);
+        setConversationId(history.conversationId ?? undefined);
+        if (history.conversationId) {
+          sessionStorage.setItem(CONVERSATION_STORAGE_KEY, history.conversationId);
+        } else {
+          sessionStorage.removeItem(CONVERSATION_STORAGE_KEY);
+        }
+      } catch {
+        if (!cancelled) setErr("Impossible de charger l'historique de conversation.");
+      }
+    };
+    void restore();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -171,7 +202,7 @@ export function Chat() {
                       setLast(null);
                       setConversationId(undefined);
                       try {
-                        sessionStorage.removeItem(CONVERSATION_STORAGE_KEY);
+                        sessionStorage.setItem(CONVERSATION_STORAGE_KEY, "new");
                       } catch {
                         /* ignore */
                       }
@@ -180,6 +211,28 @@ export function Chat() {
                     <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
                     Nouveau
                   </Button>
+                  {conversationId ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={async () => {
+                        try {
+                          await deleteChatHistory(conversationId);
+                          setTurns([]);
+                          setLast(null);
+                          setConversationId(undefined);
+                          setErr(null);
+                          sessionStorage.setItem(CONVERSATION_STORAGE_KEY, "new");
+                        } catch {
+                          setErr("Impossible de supprimer cette conversation.");
+                        }
+                      }}
+                    >
+                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                      Effacer
+                    </Button>
+                  ) : null}
                 </div>
                 <LegalAnswer data={last} compact />
                 {conversationId ? (

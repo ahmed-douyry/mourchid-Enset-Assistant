@@ -25,6 +25,7 @@ class LegalGraphState(TypedDict, total=False):
     text_a: str
     text_b: str
     context_text: str
+    chat_history: list[dict[str, str]]
     verification_attempts: int
 
 

@@ -1,10 +1,10 @@
-"""Application configuration (local-first, open-source defaults)."""
+"""Configuration du backend : Groq pour la génération, embeddings locaux."""
 
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_ROOT = Path(__file__).resolve().parent.parent
@@ -17,15 +17,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    ollama_base_url: str = Field(default="http://localhost:11434", alias="OLLAMA_BASE_URL")
-    ollama_api_key: str = Field(default="", alias="OLLAMA_API_KEY")
-    ollama_api_http_base: str = Field(
-        default="",
-        alias="OLLAMA_API_HTTP_BASE",
-        description="Surcharge URL racine pour les appels /api/* Ollama.",
-    )
-    llm_model: str = Field(default="gpt-oss:120b-cloud", alias="LLM_MODEL")
-    llm_provider: Literal["ollama", "llamacpp"] = Field(default="ollama", alias="LLM_PROVIDER")
+    groq_api_key: SecretStr = Field(default=SecretStr(""), alias="GROQ_API_KEY")
+    llm_model: str = Field(default="openai/gpt-oss-20b", alias="LLM_MODEL")
+    llm_provider: Literal["groq", "llamacpp"] = Field(default="groq", alias="LLM_PROVIDER")
     llamacpp_model_path: str = Field(default="", alias="LLAMACPP_MODEL_PATH")
     llamacpp_n_ctx: int = Field(default=4096, alias="LLAMACPP_N_CTX")
 
@@ -46,14 +40,22 @@ class Settings(BaseSettings):
     )
 
     data_dir: str = Field(default="./app/data", alias="DATA_DIR")
+    chat_memory_retention_days: int = Field(default=30, alias="CHAT_MEMORY_RETENTION_DAYS", ge=1, le=365)
 
     whisper_model: str = Field(default="openai/whisper-base", alias="WHISPER_MODEL")
     whisper_language: str = Field(default="french", alias="WHISPER_LANGUAGE")
+    transcription_provider: Literal["groq", "local"] = Field(default="groq", alias="TRANSCRIPTION_PROVIDER")
+    transcription_model: str = Field(default="whisper-large-v3-turbo", alias="TRANSCRIPTION_MODEL")
+    transcription_language: str = Field(default="fr", alias="TRANSCRIPTION_LANGUAGE")
 
     cors_origins: str = Field(
         default="http://localhost:5173,http://127.0.0.1:5173",
         alias="CORS_ORIGINS",
     )
+    keycloak_issuer: str = Field(default="", alias="KEYCLOAK_ISSUER")
+    keycloak_audience: str = Field(default="mourchid-api", alias="KEYCLOAK_AUDIENCE")
+    keycloak_jwks_url: str = Field(default="", alias="KEYCLOAK_JWKS_URL")
+    max_upload_bytes: int = Field(default=5 * 1024 * 1024, alias="MAX_UPLOAD_BYTES", ge=1024)
 
     mcp_external_enabled: bool = Field(default=False, alias="MCP_EXTERNAL_ENABLED")
     mcp_external_command: str = Field(default="", alias="MCP_EXTERNAL_COMMAND")
@@ -70,25 +72,12 @@ class Settings(BaseSettings):
             return p
         return (_BACKEND_ROOT / p).resolve()
 
-    def ollama_request_headers(self) -> dict[str, str]:
-        """En-têtes pour l'API Ollama (modèles cloud : Bearer OLLAMA_API_KEY)."""
-        key = self.ollama_api_key.strip()
+    def groq_request_headers(self) -> dict[str, str]:
+        """La clé n'est lue que côté backend et n'est jamais renvoyée au navigateur."""
+        key = self.groq_api_key.get_secret_value().strip()
         if not key:
             return {}
         return {"Authorization": f"Bearer {key}"}
-
-    def ollama_api_http_root(self) -> str:
-        """Racine pour les appels REST /api/tags, /api/chat, etc.
-
-        D'après la doc Ollama, les clés API s'utilisent avec ``https://ollama.com/api``.
-        Sans clé, on utilise le serveur local ``OLLAMA_BASE_URL``.
-        """
-        override = self.ollama_api_http_base.strip()
-        if override:
-            return override.rstrip("/")
-        if self.ollama_api_key.strip():
-            return "https://ollama.com"
-        return self.ollama_base_url.rstrip("/")
 
 
 @lru_cache

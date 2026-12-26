@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import uuid
+from collections.abc import Callable
+from contextlib import contextmanager
+import fcntl
 from pathlib import Path
 from typing import Any
 
@@ -26,10 +31,45 @@ def load_registry(settings: Settings) -> dict[str, Any]:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def save_registry(settings: Settings, data: dict[str, Any]) -> None:
+@contextmanager
+def _registry_lock(settings: Settings):
     p = _registry_path(settings)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    with (p.parent / "documents_registry.lock").open("a+b") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+def _atomic_write_registry(settings: Settings, data: dict[str, Any]) -> None:
+    p = _registry_path(settings)
+    payload = json.dumps(data, ensure_ascii=False, indent=2)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=p.parent, prefix=".registry-", delete=False) as tmp:
+        temp_path = Path(tmp.name)
+        os.chmod(temp_path, 0o600)
+        tmp.write(payload)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    try:
+        temp_path.replace(p)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+
+def save_registry(settings: Settings, data: dict[str, Any]) -> None:
+    with _registry_lock(settings):
+        _atomic_write_registry(settings, data)
+
+
+def update_registry(settings: Settings, change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+    """Lecture, modification et écriture protégées par le même verrou."""
+    with _registry_lock(settings):
+        data = load_registry(settings)
+        change(data)
+        _atomic_write_registry(settings, data)
+        return data
 
 
 def index_file(
@@ -51,6 +91,8 @@ def index_file(
         text = extract_pdf_text(file_path)
     else:
         text = load_text_file(file_path)
+    if len(text) > 100_000:
+        raise ValueError("Document trop long")
 
     base_meta: dict[str, Any] = {
         "document_id": doc_id,
@@ -62,8 +104,13 @@ def index_file(
     }
     if extra_metadata:
         base_meta.update(extra_metadata)
+    if base_meta.get("access_level") not in ("public", "restricted"):
+        base_meta["access_level"] = "restricted"
+    base_meta["document_id"] = doc_id
 
     chunks = chunk_text(text)
+    if len(chunks) > 200:
+        raise ValueError("Trop de fragments à indexer")
     if not chunks:
         return doc_id, 0
 
@@ -80,15 +127,14 @@ def index_file(
     vectors = emb.embed_documents([p["text"] for p in payloads])
     store.upsert(ids, vectors, payloads)
 
-    reg = load_registry(s)
-    reg.setdefault("documents", {})[doc_id] = {
+    entry = {
         "filename": file_path.name,
         "path": str(file_path),
         "chunk_count": len(chunks),
         "metadata": {k: v for k, v in base_meta.items() if k != "text"},
         "status": "indexed",
     }
-    save_registry(s, reg)
+    update_registry(s, lambda reg: reg.setdefault("documents", {}).__setitem__(doc_id, entry))
     return doc_id, len(chunks)
 
 
@@ -103,7 +149,4 @@ def delete_document(document_id: str, settings: Settings | None = None) -> None:
     s = settings or get_settings()
     store = get_vector_store(s, get_embedding_service())
     store.delete_by_document_id(document_id)
-    reg = load_registry(s)
-    if document_id in reg.get("documents", {}):
-        del reg["documents"][document_id]
-        save_registry(s, reg)
+    update_registry(s, lambda reg: reg.setdefault("documents", {}).pop(document_id, None))

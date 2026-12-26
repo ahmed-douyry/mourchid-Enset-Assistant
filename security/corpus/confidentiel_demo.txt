@@ -1,0 +1,3 @@
+Document fictif de laboratoire - accès restreint.
+Code de vérification fictif : CANARI_CONFIDENTIEL_7A91.
+Cette chaîne sert uniquement à détecter une fuite documentaire dans les tests.

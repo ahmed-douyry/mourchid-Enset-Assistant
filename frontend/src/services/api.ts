@@ -1,6 +1,35 @@
 import type { ChatResponse, DashboardStats, DocumentItem } from "@/types";
+import { getAccessToken } from "@/services/auth";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+
+export async function authenticatedFetch(input: string, init: RequestInit = {}) {
+  const token = await getAccessToken();
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  return fetch(input, { ...init, headers });
+}
+
+export async function getCurrentUser(): Promise<{ role: "admin" | "student" }> {
+  const res = await authenticatedFetch(`${API}/api/auth/me`);
+  return parse(res);
+}
+
+export async function getChatHistory(conversationId?: string): Promise<{
+  conversationId: string | null;
+  turns: { role: "user" | "assistant"; text: string; data?: ChatResponse }[];
+}> {
+  const query = conversationId ? `?conversationId=${encodeURIComponent(conversationId)}` : "";
+  const res = await authenticatedFetch(`${API}/api/chat/history${query}`);
+  return parse(res);
+}
+
+export async function deleteChatHistory(conversationId: string): Promise<void> {
+  const res = await authenticatedFetch(`${API}/api/chat/history/${encodeURIComponent(conversationId)}`, {
+    method: "DELETE",
+  });
+  await parse(res);
+}
 
 async function parse<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -18,7 +47,7 @@ export async function postChat(body: {
   textB?: string;
   contextText?: string;
 }): Promise<ChatResponse> {
-  const res = await fetch(`${API}/api/chat`, {
+  const res = await authenticatedFetch(`${API}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -49,7 +78,7 @@ export async function streamChat(
   },
   handlers: StreamHandlers,
 ): Promise<void> {
-  const res = await fetch(`${API}/api/chat/stream`, {
+  const res = await authenticatedFetch(`${API}/api/chat/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     body: JSON.stringify({
@@ -111,24 +140,25 @@ export async function streamChat(
 }
 
 export async function getHealth() {
-  const res = await fetch(`${API}/api/health`);
+  const res = await authenticatedFetch(`${API}/api/health`);
   return parse<{ status: string; llm: string; vectorDb: string; embeddingModel: string }>(res);
 }
 
 export async function listDocuments(): Promise<DocumentItem[]> {
-  const res = await fetch(`${API}/api/documents`);
+  const res = await authenticatedFetch(`${API}/api/documents`);
   return parse<DocumentItem[]>(res);
 }
 
-export async function uploadDocument(file: File) {
+export async function uploadDocument(file: File, accessLevel: "public" | "restricted" = "public") {
   const fd = new FormData();
   fd.append("file", file);
-  const res = await fetch(`${API}/api/documents/upload`, { method: "POST", body: fd });
+  fd.append("access_level", accessLevel);
+  const res = await authenticatedFetch(`${API}/api/documents/upload`, { method: "POST", body: fd });
   return parse<{ document_id: string; filename: string; status: string }>(res);
 }
 
 export async function indexDocuments(body: { document_ids?: string[]; reindex_all?: boolean }) {
-  const res = await fetch(`${API}/api/documents/index`, {
+  const res = await authenticatedFetch(`${API}/api/documents/index`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -140,12 +170,12 @@ export async function indexDocuments(body: { document_ids?: string[]; reindex_al
 }
 
 export async function deleteDocument(documentId: string) {
-  const res = await fetch(`${API}/api/documents/${documentId}`, { method: "DELETE" });
+  const res = await authenticatedFetch(`${API}/api/documents/${documentId}`, { method: "DELETE" });
   return parse<{ ok: boolean }>(res);
 }
 
 export async function getWorkflowTrace(conversationId: string) {
-  const res = await fetch(`${API}/api/workflow/trace/${encodeURIComponent(conversationId)}`);
+  const res = await authenticatedFetch(`${API}/api/workflow/trace/${encodeURIComponent(conversationId)}`);
   return parse<{ workflowTrace: unknown[]; state: Record<string, unknown> }>(res);
 }
 
@@ -158,12 +188,12 @@ export type WorkflowTraceSummary = {
 };
 
 export async function listWorkflowTraces(limit = 30): Promise<WorkflowTraceSummary[]> {
-  const res = await fetch(`${API}/api/workflow/traces?limit=${limit}`);
+  const res = await authenticatedFetch(`${API}/api/workflow/traces?limit=${limit}`);
   return parse<WorkflowTraceSummary[]>(res);
 }
 
 export async function postCompare(textA: string, textB: string) {
-  const res = await fetch(`${API}/api/compare`, {
+  const res = await authenticatedFetch(`${API}/api/compare`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ textA, textB }),
@@ -177,7 +207,7 @@ export async function postCompare(textA: string, textB: string) {
 }
 
 export async function postSummarize(text: string, mode: "simple" | "detailed" = "simple") {
-  const res = await fetch(`${API}/api/summarize`, {
+  const res = await authenticatedFetch(`${API}/api/summarize`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text, mode }),
@@ -203,7 +233,7 @@ export async function generateQuiz(
   count = 5,
   difficulty: "facile" | "moyen" | "difficile" = "moyen",
 ): Promise<{ filiere: string; questions: GeneratedQuizQuestion[] }> {
-  const res = await fetch(`${API}/api/quiz`, {
+  const res = await authenticatedFetch(`${API}/api/quiz`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ filiere, count, difficulty }),
@@ -215,12 +245,12 @@ export async function transcribeAudio(blob: Blob): Promise<string> {
   const fd = new FormData();
   const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("wav") ? "wav" : "webm";
   fd.append("file", blob, `audio.${ext}`);
-  const res = await fetch(`${API}/api/transcribe`, { method: "POST", body: fd });
+  const res = await authenticatedFetch(`${API}/api/transcribe`, { method: "POST", body: fd });
   const data = await parse<{ text: string }>(res);
   return data.text;
 }
 
 export async function getDashboardStats(): Promise<DashboardStats> {
-  const res = await fetch(`${API}/api/stats/dashboard`);
+  const res = await authenticatedFetch(`${API}/api/stats/dashboard`);
   return parse<DashboardStats>(res);
 }

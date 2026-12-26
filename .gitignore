@@ -12,7 +12,10 @@ venv/
 backend/.venv/
 backend/.langgraph_api/
 .env
+.keycloak-demo-users
 *.sqlite3
+security/resultats-*.json
+security/.promptfoo/
 
 # Node
 node_modules/
@@ -29,6 +32,8 @@ backend/app/data/raw/*
 !backend/app/data/raw/.gitkeep
 backend/app/data/processed/traces/*
 !backend/app/data/processed/traces/.gitkeep
+backend/app/data/processed/chroma/
+backend/app/data/runtime/
 
 # Raw video sources used to regenerate docs/videos/ (kept out of repo)
 videos/

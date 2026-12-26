@@ -10,6 +10,7 @@ export function UploadDocument({ onUploaded }: { onUploaded: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
+  const [accessLevel, setAccessLevel] = useState<"public" | "restricted">("public");
 
   const onFile = useCallback(
     async (f: File | null) => {
@@ -17,7 +18,7 @@ export function UploadDocument({ onUploaded }: { onUploaded: () => void }) {
       setBusy(true);
       setMsg(null);
       try {
-        await uploadDocument(f);
+        await uploadDocument(f, accessLevel);
         setMsg(`${f.name} importé avec succès.`);
         onUploaded();
       } catch (e) {
@@ -26,7 +27,7 @@ export function UploadDocument({ onUploaded }: { onUploaded: () => void }) {
         setBusy(false);
       }
     },
-    [onUploaded],
+    [onUploaded, accessLevel],
   );
 
   return (
@@ -38,6 +39,12 @@ export function UploadDocument({ onUploaded }: { onUploaded: () => void }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
+        <label className="mb-4 block text-sm">Visibilité du document
+          <select className="mt-2 w-full rounded-lg border border-border bg-background p-2" value={accessLevel} onChange={(event) => setAccessLevel(event.target.value as "public" | "restricted")}>
+            <option value="public">Public (étudiants et administrateur)</option>
+            <option value="restricted">Restreint (administrateur)</option>
+          </select>
+        </label>
         <label
           className={cn(
             "flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-12 transition",

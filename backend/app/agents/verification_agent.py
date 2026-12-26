@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from app.llm.local_llm import BaseLLM, safe_parse_json
@@ -34,8 +35,16 @@ async def verify_answer(
     status = data.get("status") or VerificationStatus.partial.value
     if status not in {e.value for e in VerificationStatus}:
         status = VerificationStatus.partial.value
+    try:
+        confidence = float(data.get("confidence") or 0.0)
+    except (TypeError, ValueError):
+        confidence = 0.0
+    if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
+        confidence = 0.0
+    if status == VerificationStatus.passed.value and confidence < 0.5:
+        status = VerificationStatus.partial.value
     return {
         "status": status,
-        "confidence": float(data.get("confidence") or 0.5),
+        "confidence": confidence,
         "explanation": str(data.get("explanation") or ""),
     }

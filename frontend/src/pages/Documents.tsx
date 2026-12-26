@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { deleteDocument, indexDocuments, listDocuments } from "@/services/api";
 import type { DocumentItem } from "@/types";
 
-export function Documents() {
+export function Documents({ role }: { role: "admin" | "student" }) {
   const [docs, setDocs] = useState<DocumentItem[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -32,7 +32,7 @@ export function Documents() {
 
   return (
     <PageContainer className="space-y-8">
-      <div className="grid gap-6 lg:grid-cols-2">
+      {role === "admin" && <div className="grid gap-6 lg:grid-cols-2">
         <UploadDocument onUploaded={refresh} />
         <Card>
           <CardHeader>
@@ -65,7 +65,7 @@ export function Documents() {
             {msg ? <p className="text-xs text-accent">{msg}</p> : null}
           </CardContent>
         </Card>
-      </div>
+      </div>}
 
       <div>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -87,10 +87,10 @@ export function Documents() {
               <DocumentCard
                 key={d.documentId}
                 doc={d}
-                onDelete={async (id) => {
+                onDelete={role === "admin" ? async (id) => {
                   await deleteDocument(id);
                   await refresh();
-                }}
+                } : undefined}
               />
             ))}
           </div>

@@ -8,7 +8,7 @@ from typing import Any
 
 from app.config import get_settings
 from app.models.schemas import DocumentItem
-from app.rag.indexer import delete_document, delete_vectors_by_document_id, index_file, load_registry, save_registry
+from app.rag.indexer import delete_document, delete_vectors_by_document_id, index_file, load_registry, update_registry
 from app.services import stats_service
 
 
@@ -18,20 +18,25 @@ def raw_dir() -> Path:
     return p
 
 
-async def save_upload(filename: str, data: bytes) -> tuple[str, str]:
+async def save_upload(filename: str, data: bytes, *, access_level: str = "public") -> tuple[str, str]:
+    if access_level not in ("public", "restricted"):
+        raise ValueError("Niveau d'accès invalide")
     doc_id = str(uuid.uuid4())
     safe_name = Path(filename).name
+    if Path(safe_name).suffix.lower() not in (".pdf", ".txt", ".md"):
+        raise ValueError("Type de document non autorisé")
+    if safe_name.lower().endswith(".pdf") and not data.startswith(b"%PDF-"):
+        raise ValueError("PDF invalide")
     dest = raw_dir() / f"{doc_id}_{safe_name}"
     dest.write_bytes(data)
-    reg = load_registry(get_settings())
-    reg.setdefault("documents", {})[doc_id] = {
+    entry = {
         "filename": safe_name,
         "path": str(dest),
         "chunk_count": 0,
-        "metadata": {},
+        "metadata": {"access_level": access_level},
         "status": "uploaded",
     }
-    save_registry(get_settings(), reg)
+    update_registry(get_settings(), lambda reg: reg.setdefault("documents", {}).__setitem__(doc_id, entry))
     return doc_id, safe_name
 
 
@@ -45,7 +50,8 @@ def list_documents() -> list[DocumentItem]:
                 document_id=doc_id,
                 filename=str(info.get("filename", "")),
                 status=str(info.get("status", "")),
-                metadata=dict(info.get("metadata") or {}),
+                metadata={k: v for k, v in (info.get("metadata") or {}).items()
+                          if k in {"access_level", "title", "domain", "document_type"}},
                 chunk_count=int(info.get("chunk_count") or 0),
             ),
         )
@@ -67,12 +73,7 @@ async def index_documents(document_ids: list[str] | None, reindex_all: bool) -> 
             continue
         delete_vectors_by_document_id(did, s)
         meta = dict(info.get("metadata") or {})
-        _, chunks = index_file(path, document_id=did, extra_metadata=meta, settings=s)
-        reg = load_registry(s)
-        if did in reg.get("documents", {}):
-            reg["documents"][did]["chunk_count"] = chunks
-            reg["documents"][did]["status"] = "indexed"
-            save_registry(s, reg)
+        index_file(path, document_id=did, extra_metadata=meta, settings=s)
         indexed += 1
     stats_service.set_documents_count(len(load_registry(s).get("documents", {})))
     return {"indexed": indexed}

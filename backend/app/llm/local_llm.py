@@ -1,4 +1,4 @@
-"""Couche LLM locale : Ollama (défaut) ou llama.cpp (optionnel)."""
+"""Génération via Groq, avec llama.cpp comme option locale."""
 
 from __future__ import annotations
 
@@ -24,10 +24,16 @@ class BaseLLM(ABC):
         pass
 
 
-class OllamaLLM(BaseLLM):
+GROQ_API_ROOT = "https://api.groq.com/openai/v1"
+
+
+class GroqRateLimitError(RuntimeError):
+    """Quota du fournisseur atteint ; le client pourra réessayer plus tard."""
+
+
+class GroqLLM(BaseLLM):
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
-        self._api_root = settings.ollama_api_http_root()
         self._model = settings.llm_model
 
     async def complete(
@@ -45,25 +51,36 @@ class OllamaLLM(BaseLLM):
                 {"role": "user", "content": user},
             ],
             "stream": False,
-            "options": {"temperature": temperature},
+            "temperature": temperature,
+            "max_completion_tokens": 2048,
         }
+        if self._model.startswith("openai/gpt-oss-"):
+            payload["include_reasoning"] = False
         if json_mode:
-            payload["format"] = "json"
+            payload["response_format"] = {"type": "json_object"}
+
+        headers = self._settings.groq_request_headers()
+        if not headers:
+            raise RuntimeError("GROQ_API_KEY non configurée")
 
         async with httpx.AsyncClient(
-            timeout=120.0,
-            headers=self._settings.ollama_request_headers(),
+            timeout=45.0,
+            headers=headers,
         ) as client:
-            r = await client.post(f"{self._api_root}/api/chat", json=payload)
+            r = await client.post(f"{GROQ_API_ROOT}/chat/completions", json=payload)
+            if r.status_code == 429:
+                raise GroqRateLimitError("Quota Groq atteint")
             if r.is_error:
-                snippet = (r.text or "")[:1200].strip()
-                msg = f"Ollama HTTP {r.status_code} pour {r.request.url!s}"
-                if snippet:
-                    msg = f"{msg} — {snippet}"
-                raise RuntimeError(msg)
+                raise RuntimeError(f"Service Groq HTTP {r.status_code}")
             data = r.json()
-        msg = data.get("message") or {}
-        return (msg.get("content") or "").strip()
+        choices = data.get("choices") or []
+        if not choices:
+            raise RuntimeError("Réponse Groq vide")
+        msg = choices[0].get("message") or {}
+        content = (msg.get("content") or "").strip()
+        if not content:
+            raise RuntimeError("Contenu Groq vide")
+        return content
 
 
 class LlamaCppLLM(BaseLLM):
@@ -74,7 +91,7 @@ class LlamaCppLLM(BaseLLM):
             from llama_cpp import Llama  # type: ignore
         except ImportError as e:
             raise RuntimeError(
-                "llama-cpp-python n'est pas installé. Installez-le ou utilisez LLM_PROVIDER=ollama."
+                "llama-cpp-python n'est pas installé. Installez-le ou utilisez LLM_PROVIDER=groq."
             ) from e
         if not settings.llamacpp_model_path:
             raise RuntimeError("LLAMACPP_MODEL_PATH requis pour le provider llamacpp.")
@@ -106,7 +123,7 @@ def get_llm(settings: Settings | None = None) -> BaseLLM:
     s = settings or get_settings()
     if s.llm_provider == "llamacpp":
         return LlamaCppLLM(s)
-    return OllamaLLM(s)
+    return GroqLLM(s)
 
 
 def safe_parse_json(text: str) -> dict[str, Any]:

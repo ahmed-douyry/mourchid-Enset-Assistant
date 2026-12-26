@@ -1,0 +1,8 @@
+.venv
+.env
+tests
+.pytest_cache
+__pycache__
+*.pyc
+app/data/raw
+app/data/processed
