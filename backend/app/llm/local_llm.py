@@ -137,6 +137,7 @@ def safe_parse_json(text: str) -> dict[str, Any]:
             lines = lines[:-1]
         text = "\n".join(lines).strip()
     try:
-        return json.loads(text)
+        parsed = json.loads(text)
+        return parsed if isinstance(parsed, dict) else {}
     except json.JSONDecodeError:
         return {}

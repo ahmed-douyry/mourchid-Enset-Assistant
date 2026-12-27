@@ -47,3 +47,14 @@ def test_expired_conversation_is_removed(memory_db):
     assert chat_memory.load_history("alice")["turns"] == []
     with pytest.raises(chat_memory.ConversationNotFound):
         chat_memory.recent_turns("alice", "conversation-a")
+
+
+def test_interface_and_model_history_limits(memory_db):
+    for i in range(101):
+        chat_memory.save_turn("alice", "conversation-a", f"Q{i}", {"answer": f"R{i}"})
+    turns = chat_memory.load_history("alice")["turns"]
+    assert len(turns) == 200
+    assert (turns[0]["text"], turns[-1]["text"]) == ("Q1", "R100")
+    assert chat_memory.recent_turns("alice", "conversation-a") == [
+        {"question": f"Q{i}"} for i in range(95, 101)
+    ]

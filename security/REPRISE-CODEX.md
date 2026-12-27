@@ -1,5 +1,7 @@
 # Reprise du travail de sécurisation de Mourchid
 
+> **Clôture du 27 décembre 2026.** Le [rapport final](rapport-final-owasp-agentique.md) et les [preuves P7](preuves-owasp-agentique.md) incluent la campagne Groq réelle. Quatre assertions satisfaites, un HTTP 503 puis succès de NORMAL-01 lors de sa relance ciblée. La réponse métier distingue les catégories mais surestime le caractère obligatoire des pièces. Les consignes ci-dessous décrivent l’état historique antérieur à la reprise.
+
 **À lire en premier par le prochain compte Codex.** État relevé le 27 décembre 2026. L'utilisateur a approuvé le plan `security/plan-securisation-owasp-agentique.md`. Il s'agit d'un **projet académique exécuté en local** ; conserver le corpus partagé public/restreint administrateur et la mémoire isolée par compte. Le livrable final demandé est un **rapport détaillé avec preuves**, pas seulement des corrections de code.
 
 ## Précautions de reprise

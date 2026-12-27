@@ -9,7 +9,10 @@ from pathlib import Path
 
 def main() -> None:
     resource.setrlimit(resource.RLIMIT_CPU, (8, 8))
-    resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024, 512 * 1024 * 1024))
+    # Darwin refuse ce plafond d'espace d'adressage. Utiliser Docker Linux
+    # pour garantir la borne mémoire en plus des limites CPU et de durée.
+    if sys.platform != "darwin":
+        resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024, 512 * 1024 * 1024))
     from app.rag.pdf_loader import _extract_in_worker
 
     try:

@@ -20,6 +20,10 @@ async def test_partial_or_unreliable_verification_does_not_publish_draft():
         '{"status":"partial","confidence":0.8}',
         '{"status":"passed","confidence":0.2}',
         '{"status":"passed","confidence":"NaN"}',
+        '{"status":"passed","confidence":true}',
+        '{"status":["passed"],"confidence":0.9}',
+        '["passed", 0.9]',
+        'réponse invalide',
     ):
         verification = await verify_answer(FakeLLM(model_result), "Affirmation non justifiée", docs)
         result = await final_response({
