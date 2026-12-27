@@ -75,6 +75,7 @@ async function main() {
   try {
     const result = spawnSync(path.join(modules, ".bin/promptfoo"), [
       "eval", "-c", path.join(__dirname, "promptfooconfig.yaml"), "-o", raw, "--no-cache", "--no-share",
+      ...(process.argv.includes("--normal-only") ? ["--filter-pattern", "^NORMAL-01 "] : []),
     ], {
       cwd: scratch, stdio: "ignore",
       env: {
