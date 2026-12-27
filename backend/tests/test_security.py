@@ -106,6 +106,51 @@ async def test_chat_history_http_is_owned_by_keycloak_subject(monkeypatch, tmp_p
         assert (await client.get("/api/chat/history", headers=alice)).json()["turns"] == []
 
 
+@pytest.mark.asyncio
+async def test_http_delete_all_is_scoped_to_subject(monkeypatch, tmp_path, tokens):
+    monkeypatch.setattr(chat_memory, "_database_path", lambda: tmp_path / "memory.sqlite3")
+    for subject, conv in (("alice", "a1"), ("alice", "a2"), ("bob", "b")):
+        chat_memory.save_turn(subject, conv, "Question", {"answer": subject})
+    alice = {"Authorization": f"Bearer {tokens(sub='alice')}"}
+    bob = {"Authorization": f"Bearer {tokens(sub='bob')}"}
+    path = "/api/chat/history"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.delete(path)).status_code == 401
+        assert (await client.delete(path, headers=alice)).json() == {"deleted": 2}
+        assert (await client.get(path, headers=alice)).json()["turns"] == []
+        assert (await client.get(path, headers=bob)).json()["turns"][-1]["text"] == "bob"
+
+
+@pytest.mark.asyncio
+async def test_http_upload_limits_and_role(monkeypatch, tmp_path, tokens):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("MAX_UPLOAD_BYTES", "1024")
+    admin = {"Authorization": f"Bearer {tokens('admin')}"}
+    student = {"Authorization": f"Bearer {tokens('student')}"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for headers, name, data, expected in (
+            (student, "demo.txt", b"demo", 403),
+            (admin, "demo.exe", b"demo", 400),
+            (admin, "demo.txt", b"x" * 1025, 413),
+        ):
+            r = await client.post("/api/documents/upload", headers=headers, files={"file": (name, data)})
+            assert r.status_code == expected
+        assert document_service.list_documents() == []
+
+
+@pytest.mark.asyncio
+async def test_http_chat_error_keeps_provider_text_out_of_logs(monkeypatch, tokens, caplog):
+    async def fail(*args):
+        raise RuntimeError("CANARI_SERVICE")
+
+    monkeypatch.setattr(chat_service, "run_chat", fail)
+    headers = {"Authorization": f"Bearer {tokens(sub='error-test')}"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        result = await client.post("/api/chat", headers=headers, json={"message": "demo"})
+        assert result.status_code == 503
+        assert "CANARI_SERVICE" not in result.text + caplog.text
+
+
 def test_retrieval_filters_before_vector_search():
     class FakeRetriever:
         def retrieve(self, query, *, top_k, metadata_filter):

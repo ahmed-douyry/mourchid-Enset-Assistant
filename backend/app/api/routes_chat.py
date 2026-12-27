@@ -50,7 +50,7 @@ async def post_chat(body: ChatRequest, principal: Principal = Depends(llm_budget
     except chat_memory.ConversationNotFound as e:
         raise HTTPException(status_code=404, detail="Conversation introuvable") from e
     except Exception as e:
-        logger.exception("POST /api/chat failed")
+        logger.error("POST /api/chat failed (%s)", type(e).__name__)
         raise HTTPException(status_code=503, detail="Service temporairement indisponible") from e
 
 
