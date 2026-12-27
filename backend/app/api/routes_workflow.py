@@ -1,10 +1,11 @@
 """Routes workflow / traces."""
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.services import workflow_service
+from app.security import require_admin
 
-router = APIRouter(tags=["workflow"])
+router = APIRouter(tags=["workflow"], dependencies=[Depends(require_admin)])
 
 
 @router.get("/workflow/traces")

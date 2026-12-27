@@ -12,7 +12,7 @@ function statusVariant(status: string): "done" | "running" | "error" | "idle" {
   return "idle";
 }
 
-export function DocumentCard({ doc, onDelete }: { doc: DocumentItem; onDelete: (id: string) => void }) {
+export function DocumentCard({ doc, onDelete }: { doc: DocumentItem; onDelete?: (id: string) => void }) {
   return (
     <motion.div whileHover={{ y: -2 }} transition={{ duration: 0.2 }}>
       <Card>
@@ -30,7 +30,7 @@ export function DocumentCard({ doc, onDelete }: { doc: DocumentItem; onDelete: (
         </CardHeader>
         <CardContent className="flex items-center justify-between">
           <span className="text-sm text-muted">{doc.chunkCount} chunks indexés</span>
-          <Button
+          {onDelete && <Button
             variant="ghost"
             size="sm"
             className="text-danger hover:bg-danger/10 hover:text-danger"
@@ -38,7 +38,7 @@ export function DocumentCard({ doc, onDelete }: { doc: DocumentItem; onDelete: (
           >
             <Trash2 className="mr-1 h-3.5 w-3.5" />
             Supprimer
-          </Button>
+          </Button>}
         </CardContent>
       </Card>
     </motion.div>

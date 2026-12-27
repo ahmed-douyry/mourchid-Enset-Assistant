@@ -45,15 +45,15 @@ const components = {
     </div>
   ),
   a: ({ href, children }: { href?: string; children?: React.ReactNode }) => (
-    <a
+    href && /^https?:\/\//i.test(href) ? <a
       href={href}
       target="_blank"
-      rel="noreferrer"
+      rel="noopener noreferrer"
       className="inline-flex items-center gap-1 font-medium text-violet-brand underline decoration-violet-brand/30 underline-offset-2"
     >
       <FileText className="h-3 w-3" />
       {children}
-    </a>
+    </a> : <span>{children}</span>
   ),
   code: ({ children }: { children?: React.ReactNode }) => (
     <code className="rounded-md bg-surface-muted px-1.5 py-0.5 font-mono text-xs text-violet-brand">{children}</code>

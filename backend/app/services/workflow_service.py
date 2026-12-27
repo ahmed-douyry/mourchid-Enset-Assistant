@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -22,6 +23,8 @@ def traces_dir() -> Path:
 
 def save_trace(conversation_id: str, trace: list[dict[str, Any]], full_state: dict[str, Any]) -> None:
     tid = conversation_id or str(uuid.uuid4())
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", tid):
+        raise ValueError("Identifiant de conversation invalide")
     payload = {
         "conversationId": tid,
         "savedAt": datetime.now(UTC).isoformat(),
@@ -34,6 +37,8 @@ def save_trace(conversation_id: str, trace: list[dict[str, Any]], full_state: di
 
 
 def load_trace(conversation_id: str) -> dict[str, Any] | None:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", conversation_id):
+        return None
     fp = traces_dir() / f"{conversation_id}.json"
     if not fp.exists():
         return None

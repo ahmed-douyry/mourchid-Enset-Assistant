@@ -30,7 +30,7 @@ export function SourceCard({ c }: { c: CitationItem }) {
             <p className="whitespace-pre-wrap rounded-lg bg-surface-muted/60 p-3 text-foreground">{c.excerpt}</p>
           ) : null}
           {c.official_hint ? (
-            <p className="text-xs text-accent">Source officielle : {c.official_hint}</p>
+            <p className="text-xs text-accent">Indication de domaine : {c.official_hint}</p>
           ) : null}
         </CardContent>
       </Card>

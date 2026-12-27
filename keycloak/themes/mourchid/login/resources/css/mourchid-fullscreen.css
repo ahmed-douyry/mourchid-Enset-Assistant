@@ -1,0 +1,257 @@
+:root {
+  --mourchid-violet: #6b21a8;
+  --mourchid-indigo: #4f46e5;
+  --mourchid-text: #111827;
+  --mourchid-muted: #667085;
+}
+
+html,
+body#keycloak-bg {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.login-pf body#keycloak-bg {
+  margin: 0;
+  padding: 0;
+  background:
+    radial-gradient(circle at 8% 12%, rgba(167, 139, 250, .22), transparent 30%),
+    radial-gradient(circle at 95% 88%, rgba(59, 130, 246, .16), transparent 35%),
+    #f3f4f8;
+  color: var(--mourchid-text);
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+}
+
+.pf-v5-c-login {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100dvh;
+  width: 100vw;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.pf-v5-c-login__container {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "main header" !important;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  justify-content: stretch;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+}
+
+#kc-header {
+  grid-area: header;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  padding: clamp(28px, 4vw, 48px);
+  background:
+    linear-gradient(180deg, rgba(25, 18, 70, .33) 0%, rgba(29, 18, 77, .08) 44%, rgba(24, 16, 63, .78) 100%),
+    url("../img/campus-mourchid.png") center 55% / cover no-repeat;
+}
+
+#kc-header-wrapper {
+  position: relative;
+  z-index: 1;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 12px 18px;
+  border: 1px solid rgba(255, 255, 255, .40);
+  border-radius: 16px;
+  background: rgba(30, 27, 75, .48);
+  box-shadow: 0 8px 28px rgba(15, 10, 50, .16);
+  color: #fff !important;
+  font-size: clamp(18px, 2vw, 25px);
+  font-weight: 750;
+  letter-spacing: -.03em;
+  line-height: 1.2;
+  text-align: left;
+  text-transform: none;
+  backdrop-filter: blur(12px);
+}
+
+#kc-header::after {
+  content: "Votre parcours académique commence ici.";
+  position: absolute;
+  right: 38px;
+  bottom: 40px;
+  left: clamp(28px, 4vw, 48px);
+  z-index: 1;
+  max-width: 460px;
+  color: #fff;
+  font-size: clamp(26px, 3.2vw, 42px);
+  font-weight: 750;
+  letter-spacing: -.045em;
+  line-height: 1.12;
+  text-shadow: 0 2px 18px rgba(20, 14, 55, .42);
+}
+
+html[lang^="en"] #kc-header::after {
+  content: "Your academic journey starts here.";
+}
+
+.pf-v5-c-login__main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  align-self: stretch;
+  padding: clamp(36px, 5.2vw, 78px);
+  overflow-y: auto;
+  border: 0;
+  background: #fff;
+  box-shadow: none;
+}
+
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-body {
+  width: 100%;
+  max-width: 420px;
+  margin-right: auto;
+  margin-left: auto;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.pf-v5-c-login__main-header {
+  display: block;
+  border-top: 0;
+}
+
+#kc-page-title {
+  margin: 0 0 18px;
+  color: var(--mourchid-text);
+  font-size: clamp(26px, 2.7vw, 36px);
+  font-weight: 750;
+  letter-spacing: -.04em;
+  line-height: 1.15;
+}
+
+#kc-page-title::before {
+  content: "";
+  display: block;
+  width: 220px;
+  height: 48px;
+  margin-bottom: 42px;
+  background: url("../img/mourchid-logo.svg") left center / contain no-repeat;
+}
+
+#kc-form-login .pf-v5-c-form__label,
+#kc-form-login label {
+  color: #303349;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+#kc-form-login input[type="text"],
+#kc-form-login input[type="email"],
+#kc-form-login input[type="password"] {
+  min-height: 52px;
+  border: 1px solid #dedbea;
+  border-radius: 13px;
+  background: #faf9ff;
+  color: var(--mourchid-text);
+  font-size: 15px;
+  box-shadow: none;
+}
+
+#kc-form-login input:focus-visible,
+#kc-form-login button:focus-visible,
+.pf-v5-c-login a:focus-visible {
+  outline: 3px solid rgba(124, 58, 237, .42);
+  outline-offset: 2px;
+}
+
+#kc-login {
+  min-height: 52px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 13px;
+  background: linear-gradient(110deg, #6b21a8, #7c3aed 55%, #3b82f6);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 12px 22px rgba(107, 33, 168, .19);
+}
+
+#kc-login:hover {
+  filter: brightness(1.07);
+}
+
+.pf-v5-c-login a {
+  color: var(--mourchid-violet);
+  font-weight: 600;
+}
+
+.pf-v5-c-login__main-footer {
+  max-width: 420px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+@media (max-width: 800px) {
+  .pf-v5-c-login__container {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: "main" !important;
+  }
+
+  #kc-header {
+    display: none;
+  }
+
+  .pf-v5-c-login__main {
+    padding: 30px 26px;
+  }
+
+  #kc-page-title::before {
+    margin-bottom: 26px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pf-v5-c-login__main {
+    padding: 24px;
+  }
+
+  #kc-page-title {
+    font-size: 24px;
+  }
+
+  #kc-page-title::before {
+    max-width: 100%;
+    height: 38px;
+    margin-bottom: 20px;
+  }
+}

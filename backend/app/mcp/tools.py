@@ -5,13 +5,14 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from app.rag.retriever import get_retriever
 
 
 def search_legal_corpus(query: str, top_k: int = 8) -> list[dict[str, Any]]:
     r = get_retriever()
-    hits = r.retrieve(query, top_k=top_k, metadata_filter=None)
+    hits = r.retrieve(query, top_k=min(max(top_k, 1), 12), metadata_filter={"access_level": "public"})
     return [
         {
             "id": h.id,
@@ -25,25 +26,28 @@ def search_legal_corpus(query: str, top_k: int = 8) -> list[dict[str, Any]]:
 
 def extract_pdf_text(file_path: str) -> str:
     from app.rag.pdf_loader import extract_pdf_text as _ext
+    from app.config import get_settings
 
-    return _ext(Path(file_path))
+    root = (get_settings().resolved_data_dir / "samples").resolve()
+    target = Path(file_path).resolve()
+    if not target.is_relative_to(root) or target.suffix.lower() != ".pdf":
+        raise ValueError("Seuls les PDF du corpus de démonstration sont accessibles")
+    return _ext(target)
 
 
 def check_official_source(url: str | None) -> dict[str, Any]:
     if not url:
         return {"official": False, "reason": "URL absente"}
-    u = url.lower()
-    official_domains = (
-        ".gov.ma",
-        "service-public.ma",
-        "legifrance",  # non Maroc mais indicateur
-        "justice.gov.ma",
-    )
-    if any(d in u for d in (".gov.ma", "service-public.ma")):
-        return {"official": True, "reason": "Domaine administratif probable (heuristique)"}
-    if u.startswith("http") and "gov" in u:
-        return {"official": True, "reason": "Indicateur gouvernemental faible"}
-    return {"official": False, "reason": "Source non reconnue comme officielle"}
+    try:
+        parsed = urlsplit(url)
+        host = (parsed.hostname or "").lower().rstrip(".")
+    except ValueError:
+        host = ""
+        parsed = None
+    if parsed and parsed.scheme == "https" and not parsed.username and not parsed.password:
+        if host == "gov.ma" or host.endswith(".gov.ma") or host in {"service-public.ma", "www.service-public.ma"}:
+            return {"official": True, "reason": "Domaine administratif probable, contenu non vérifié"}
+    return {"official": False, "reason": "Domaine non reconnu ou URL non HTTPS"}
 
 
 def generate_procedure_checklist(answer: str) -> list[dict[str, Any]]:

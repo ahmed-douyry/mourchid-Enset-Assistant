@@ -10,14 +10,15 @@ from pydantic import BaseModel, ConfigDict, Field
 class ChatRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    message: str = Field(..., min_length=1, max_length=32000)
+    message: str = Field(..., min_length=1, max_length=4000)
     mode: Literal["simple", "detailed", "technical", "procedure"] = "detailed"
-    conversation_id: str | None = Field(None, alias="conversationId")
-    text_a: str | None = Field(None, alias="textA")
-    text_b: str | None = Field(None, alias="textB")
+    conversation_id: str | None = Field(None, alias="conversationId", pattern=r"^[0-9a-fA-F-]{36}$")
+    text_a: str | None = Field(None, alias="textA", max_length=8000)
+    text_b: str | None = Field(None, alias="textB", max_length=8000)
     context_text: str | None = Field(
         None,
         alias="contextText",
+        max_length=8000,
         description="Texte à résumer si la question est un résumé",
     )
 
@@ -50,7 +51,7 @@ class ChatResponse(BaseModel):
         serialization_alias="workflowTrace",
     )
     llm_model: str = Field(..., serialization_alias="model")
-    source_policy: str = Field("local-open-source", serialization_alias="sourcePolicy")
+    source_policy: str = Field("groq-api", serialization_alias="sourcePolicy")
     conversation_id: str | None = Field(None, serialization_alias="conversationId")
 
     model_config = ConfigDict(
@@ -79,15 +80,15 @@ class DocumentItem(BaseModel):
 
 
 class IndexRequest(BaseModel):
-    document_ids: list[str] | None = None
+    document_ids: list[str] | None = Field(None, max_length=100)
     reindex_all: bool = False
 
 
 class CompareRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    text_a: str = Field(..., alias="textA", min_length=1)
-    text_b: str = Field(..., alias="textB", min_length=1)
+    text_a: str = Field(..., alias="textA", min_length=1, max_length=8000)
+    text_b: str = Field(..., alias="textB", min_length=1, max_length=8000)
 
 
 class CompareResponse(BaseModel):
@@ -98,7 +99,7 @@ class CompareResponse(BaseModel):
 
 
 class SummarizeRequest(BaseModel):
-    text: str
+    text: str = Field(..., min_length=1, max_length=8000)
     mode: Literal["simple", "detailed"] = "simple"
 
 

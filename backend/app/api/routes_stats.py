@@ -23,7 +23,7 @@ async def dashboard_stats() -> dict:
         "questionsAsked": int(stats.get("questions", 0)),
         "topDomains": stats.get("domains") or {},
         "verifiedRate": round(rate, 3),
-        "lastQueries": stats.get("last_queries") or [],
+        "lastQueries": [],
         "llmModel": s.llm_model,
         "vectorDb": s.vector_db,
         "embeddingModel": s.embedding_model,

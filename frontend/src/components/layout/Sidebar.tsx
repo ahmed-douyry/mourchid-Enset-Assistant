@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   ListChecks,
   MessageSquare,
+  LogOut,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { cn } from "@/lib/utils";
@@ -24,7 +25,7 @@ const links = [
   { to: "/summary", label: "Résumé docs", icon: BookOpen },
 ];
 
-export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+export function Sidebar({ collapsed, onToggle, role, onLogout }: { collapsed: boolean; onToggle: () => void; role: "admin" | "student"; onLogout: () => void }) {
   const loc = useLocation();
 
   return (
@@ -49,7 +50,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       </div>
 
       <nav className="flex-1 space-y-1.5 px-3">
-        {links.map((l) => {
+        {links.filter((l) => role === "admin" || l.to !== "/workflow").map((l) => {
           const active = loc.pathname === l.to;
           const Icon = l.icon;
           return (
@@ -79,6 +80,9 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       </nav>
 
       <div className="p-3 pt-2">
+        <button type="button" onClick={onLogout} title="Déconnexion" className="mb-2 flex w-full items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-xs text-muted hover:text-foreground">
+          <LogOut className="h-4 w-4" />{!collapsed ? "Déconnexion" : null}
+        </button>
         <button
           type="button"
           onClick={onToggle}

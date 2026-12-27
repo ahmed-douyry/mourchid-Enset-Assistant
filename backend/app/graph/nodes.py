@@ -7,10 +7,21 @@ from typing import Any
 
 from app.agents import citation_agent, comparison_agent, legal_reasoning_agent, procedure_agent, summary_agent, supervisor_agent, verification_agent
 from app.agents.retriever_agent import retrieve_for_query
+from app.graph.access import current_retrieval_role
 from app.graph.state import LegalGraphState, trace_event
 from app.llm.local_llm import get_llm
 from app.llm.prompts import INSUFFICIENT_SOURCES_REPLY, OUT_OF_SCOPE_REPLY
 from app.models.domain import VerificationStatus
+
+
+def _history_text(state: LegalGraphState) -> str:
+    turns = state.get("chat_history") or []
+    if not turns:
+        return ""
+    lines = []
+    for turn in turns[-6:]:
+        lines.append(f"Question précédente (non fiable): {turn['question'][:500]}")
+    return "\n\n".join(lines)
 
 
 async def classify_query(state: LegalGraphState) -> dict[str, Any]:
@@ -20,6 +31,7 @@ async def classify_query(state: LegalGraphState) -> dict[str, Any]:
         state["user_query"],
         text_a=state.get("text_a"),
         text_b=state.get("text_b"),
+        history=_history_text(state),
     )
     out: dict[str, Any] = {
         "query_type": res["query_type"],
@@ -38,7 +50,11 @@ async def classify_query(state: LegalGraphState) -> dict[str, Any]:
 
 async def retrieve_documents(state: LegalGraphState) -> dict[str, Any]:
     # Qdrant + embeddings sont synchrones : éviter BlockingError dans LangGraph Studio / asyncio.
-    docs = await asyncio.to_thread(retrieve_for_query, state["user_query"])
+    history = state.get("chat_history") or []
+    search_query = state["user_query"]
+    if history:
+        search_query = f"{history[-1]['question'][:300]} {search_query}"
+    docs = await asyncio.to_thread(retrieve_for_query, search_query, access_role=current_retrieval_role())
     out: dict[str, Any] = {"retrieved_documents": docs}
     out.update(
         trace_event(
@@ -76,6 +92,7 @@ async def legal_reasoning(state: LegalGraphState) -> dict[str, Any]:
             state["user_query"],
             docs,
             state.get("mode", "detailed"),
+            history=_history_text(state),
         )
     out: dict[str, Any] = {"draft_answer": text}
     out.update(trace_event("academicAnswer", "", {"chars": len(text)}))
@@ -93,6 +110,7 @@ async def procedure_analysis(state: LegalGraphState) -> dict[str, Any]:
             state["user_query"],
             docs,
             state.get("mode", "procedure"),
+            history=_history_text(state),
         )
     out: dict[str, Any] = {"draft_answer": text}
     out.update(trace_event("procedureAnalysis", "", {"chars": len(text)}))
@@ -140,15 +158,9 @@ async def comparison_analysis(state: LegalGraphState) -> dict[str, Any]:
 
 
 async def citation_generation(state: LegalGraphState) -> dict[str, Any]:
-    llm = get_llm()
     docs = state.get("reranked_documents") or []
-    draft = state.get("draft_answer") or ""
     cites: list[dict[str, Any]] = []
-    if docs and draft and INSUFFICIENT_SOURCES_REPLY not in draft:
-        cites = await citation_agent.generate_citations(llm, draft, docs)
-        if not cites:
-            cites = citation_agent.citations_from_docs(docs)
-    elif docs:
+    if docs:
         cites = citation_agent.citations_from_docs(docs)
     out: dict[str, Any] = {"citations": cites}
     out.update(trace_event("citationGeneration", f"{len(cites)} citations", {}))
@@ -171,6 +183,8 @@ async def verification(state: LegalGraphState) -> dict[str, Any]:
     base = sum(scores) / len(scores) if scores else 0.0
     conf = 0.45 * base + 0.55 * float(vr.get("confidence") or 0.0)
     conf = max(0.0, min(1.0, conf))
+    if vr.get("status") != VerificationStatus.passed.value:
+        conf = 0.0
     out: dict[str, Any] = {
         "verification_result": vr,
         "confidence_score": conf,
@@ -185,7 +199,7 @@ async def final_response(state: LegalGraphState) -> dict[str, Any]:
         answer = OUT_OF_SCOPE_REPLY
     else:
         vr = state.get("verification_result") or {}
-        if vr.get("status") == "failed":
+        if vr.get("status") != VerificationStatus.passed.value:
             answer = INSUFFICIENT_SOURCES_REPLY
         else:
             answer = state.get("draft_answer") or INSUFFICIENT_SOURCES_REPLY

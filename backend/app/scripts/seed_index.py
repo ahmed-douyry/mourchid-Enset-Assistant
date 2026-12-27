@@ -73,6 +73,7 @@ def seed() -> int:
         doc_id = f"sample_{path.stem}"
         delete_vectors_by_document_id(doc_id, s)
         meta = dict(SAMPLE_META.get(path.name, {}))
+        meta["access_level"] = "public"
         meta.setdefault("country", "Morocco")
         meta.setdefault("language", "fr")
         meta.setdefault("source", path.name)

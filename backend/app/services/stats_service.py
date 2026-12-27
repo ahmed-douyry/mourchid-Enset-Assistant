@@ -43,9 +43,7 @@ def record_question(query_type: str | None, verified_ok: bool, query_preview: st
     s["verified_total"] = int(s.get("verified_total", 0)) + 1
     if verified_ok:
         s["verified_passed"] = int(s.get("verified_passed", 0)) + 1
-    last = s.get("last_queries") or []
-    last.insert(0, {"query": query_preview[:200], "type": k})
-    s["last_queries"] = last[:20]
+    s["last_queries"] = []
     save_stats(s)
 
 
