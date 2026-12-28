@@ -17,14 +17,20 @@ run=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?branch=main&event=push&h
 target=ebankadmin@172.160.251.3
 remote=(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -i "$HOME/.ssh/ebank_azure_ed25519" "$target")
 "${remote[@]}" 'test -f /opt/ebank/mourchid/compose.yaml'
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
 artifact=$(gh api "repos/$repo/actions/runs/$run/artifacts" --jq ".artifacts[] | select(.name == \"release-$sha\" and .expired == false) | [.id, .digest] | @tsv")
 read -r id digest <<< "$artifact"
 [[ $id =~ ^[0-9]+$ && $digest =~ ^sha256:[0-9a-f]{64}$ ]] || exit 3
-gh api "repos/$repo/actions/artifacts/$id/zip" > "$tmp/images.zip"
-printf '%s  %s\n' "${digest#sha256:}" "$tmp/images.zip" | sha256sum -c -
-unzip -p "$tmp/images.zip" images.tar.gz | "${remote[@]}" 'docker load'
+# Le jeton GitHub reste sur le poste. Seule l’URL temporaire du téléchargement
+# passe sur l’entrée standard SSH, jamais dans les arguments ou le journal.
+python3 - "$repo" "$id" <<'PYTHON' | "${remote[@]}" "bash /opt/ebank/mourchid/fetch-images.sh ${digest#sha256:}"
+import requests, subprocess, sys
+token = subprocess.check_output(["gh", "auth", "token"], text=True).strip()
+r = requests.get(f"https://api.github.com/repos/{sys.argv[1]}/actions/artifacts/{sys.argv[2]}/zip",
+                 headers={"Authorization": "Bearer " + token}, allow_redirects=False, timeout=20)
+if r.status_code != 302 or not r.headers["Location"].startswith("https://"):
+    raise SystemExit("Redirection GitHub invalide")
+print(r.headers["Location"])
+PYTHON
 [[ $(head_sha) == "$sha" ]] || exit 0
-"${remote[@]}" "bash -s -- $sha" < "$(dirname "$0")/release.sh"
+"${remote[@]}" "set -e; script=\$(mktemp); trap 'rm -f \"\$script\"' EXIT; cat > \"\$script\"; bash \"\$script\" $sha" < "$(dirname "$0")/release.sh"
 echo "$sha" > "$state/current"
