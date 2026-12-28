@@ -1,0 +1,64 @@
+name: mourchid
+
+services:
+  qdrant:
+    image: qdrant/qdrant@sha256:1cf3e07c9f269030c7cfed0d5c0beea7bb081848a88e2ae13b35a613d4dd5019
+    restart: unless-stopped
+    mem_limit: 768m
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    networks:
+      - private
+
+  mourchid-backend:
+    image: mourchid-azure-backend:6d47e1f
+    restart: unless-stopped
+    mem_limit: 3g
+    env_file:
+      - .env
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: enset_academic
+      LLM_PROVIDER: groq
+      LLM_MODEL: openai/gpt-oss-20b
+      TRANSCRIPTION_PROVIDER: groq
+      TRANSCRIPTION_MODEL: whisper-large-v3-turbo
+      TRANSCRIPTION_LANGUAGE: fr
+      EMBEDDING_MODEL: intfloat/multilingual-e5-base
+      HF_HOME: /app/model-cache
+      HF_HUB_CACHE: /app/model-cache
+      DATA_DIR: ./app/data
+      CHAT_MEMORY_RETENTION_DAYS: 30
+      CORS_ORIGINS: https://mourchid.172-160-251-3.sslip.io
+      KEYCLOAK_ISSUER: https://auth.172-160-251-3.sslip.io/realms/mourchid
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/mourchid/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCE: mourchid-api
+    volumes:
+      - doc_raw:/app/app/data/raw
+      - doc_processed:/app/app/data/processed
+      - model_cache:/app/model-cache
+    networks:
+      - private
+      - ebank_app
+    depends_on:
+      - qdrant
+
+  mourchid-frontend:
+    image: mourchid-azure-frontend:6d47e1f
+    restart: unless-stopped
+    mem_limit: 128m
+    networks:
+      - ebank_app
+    depends_on:
+      - mourchid-backend
+
+networks:
+  private:
+  ebank_app:
+    external: true
+
+volumes:
+  qdrant_storage:
+  doc_raw:
+  doc_processed:
+  model_cache:

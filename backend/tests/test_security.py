@@ -266,3 +266,35 @@ async def test_upload_validation_and_trace_path(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         await document_service.save_upload("fake.pdf", b"not a pdf")
     assert workflow_service.load_trace("../../etc/passwd") is None
+
+
+@pytest.mark.asyncio
+async def test_dashboard_counts_only_visible_indexed_documents(monkeypatch, tokens):
+    from app.api import routes_stats
+
+    docs = {
+        "a": {"status": "indexed", "metadata": {"access_level": "public"}},
+        "b": {"status": "indexed", "metadata": {"access_level": "restricted"}},
+        "c": {"status": "indexed"},
+        "d": {"status": "uploaded", "metadata": {"access_level": "public"}},
+    }
+    monkeypatch.setattr(routes_stats, "load_registry", lambda _: {"documents": docs})
+    monkeypatch.setattr(routes_stats, "load_stats", lambda: {})
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for role, count in (("student", 1), ("admin", 3)):
+            response = await client.get("/api/stats/dashboard", headers={"Authorization": f"Bearer {tokens(role)}"})
+            assert response.json()["documentsIndexed"] == count
+
+
+@pytest.mark.asyncio
+async def test_import_requires_explicit_publication(monkeypatch, tmp_path, tokens):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    admin = {"Authorization": f"Bearer {tokens('admin')}"}
+    student = {"Authorization": f"Bearer {tokens('student')}"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for name, fields in (("note.txt", {}), ("guide.txt", {"access_level": "public"})):
+            response = await client.post("/api/documents/upload", headers=admin, data=fields,
+                                         files={"file": (name, b"demo")})
+            assert response.status_code == 200
+        assert len((await client.get("/api/documents", headers=admin)).json()) == 2
+        assert [d["filename"] for d in (await client.get("/api/documents", headers=student)).json()] == ["guide.txt"]

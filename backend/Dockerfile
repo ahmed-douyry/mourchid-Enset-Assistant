@@ -23,6 +23,9 @@ WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/app /app/app
 
+# L’image finale utilise le venv construit par uv, sans les outils de build globaux.
+RUN python -m pip uninstall -y setuptools wheel && python -m pip uninstall -y pip
+
 RUN groupadd --gid 10001 mourchid \
     && useradd --uid 10001 --gid 10001 --no-create-home mourchid \
     && mkdir -p /app/app/data/raw /app/app/data/processed /app/model-cache \

@@ -11,7 +11,7 @@ router = APIRouter(tags=["documents"])
 
 
 @router.post("/documents/upload", response_model=DocumentUploadResponse, response_model_by_alias=True)
-async def upload_document(file: UploadFile = File(...), access_level: str = Form("public"),
+async def upload_document(file: UploadFile = File(...), access_level: str = Form("restricted"),
                           principal: Principal = Depends(require_admin)) -> DocumentUploadResponse:
     if access_level not in ("public", "restricted"):
         raise HTTPException(status_code=422, detail="Niveau d'accès invalide")
