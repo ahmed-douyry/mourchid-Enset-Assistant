@@ -1,6 +1,6 @@
 # Plan de sécurisation agentique — Mourchid
 
-**État : proposition soumise à validation.** Date de préparation : 27 décembre 2026. **Cadre confirmé : projet académique exécuté en local.**
+**Plan approuvé.** Préparé le 27 décembre 2026 pour un projet académique exécuté en local. Consulter le [rapport final](rapport-final-owasp-agentique.md) et le [journal de preuves](preuves-owasp-agentique.md) pour les résultats et les limites de la campagne.
 
 ## Objectif et périmètre
 
