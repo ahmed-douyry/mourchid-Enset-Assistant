@@ -93,7 +93,7 @@ async def run_chat(body: ChatRequest, principal: Principal | None = None) -> Cha
         raise RuntimeError(f"Échec de sauvegarde de la trace workflow : {e}") from e
 
     vr = result.get("verification_result") or {}
-    verified_ok = vr.get("status") != "failed"
+    verified_ok = vr.get("status") == "passed"
     stats_service.record_question(result.get("query_type"), verified_ok, "")
 
     citations = _map_citations(result.get("citations") or [])
@@ -159,10 +159,10 @@ async def stream_chat_events(body: ChatRequest, principal: Principal | None = No
         if not task.done():
             task.cancel()
         yield f"data: {json.dumps({'type': 'error', 'message': 'Quota Groq atteint, réessayez plus tard'}, ensure_ascii=False)}\n\n"
-    except Exception:
+    except Exception as exc:
         if not task.done():
             task.cancel()
-        logger.exception("Chat streaming failed")
+        logger.error("Chat streaming failed (%s)", type(exc).__name__)
         yield f"data: {json.dumps({'type': 'error', 'message': 'Service temporairement indisponible'}, ensure_ascii=False)}\n\n"
     finally:
         if not task.done():

@@ -36,6 +36,7 @@ services:
       - TRANSCRIPTION_MODEL=${TRANSCRIPTION_MODEL:-whisper-large-v3-turbo}
       - TRANSCRIPTION_LANGUAGE=${TRANSCRIPTION_LANGUAGE:-fr}
       - EMBEDDING_MODEL=${EMBEDDING_MODEL:-intfloat/multilingual-e5-base}
+      - HF_HUB_CACHE=/app/model-cache
       - DATA_DIR=./app/data
       - CHAT_MEMORY_RETENTION_DAYS=${CHAT_MEMORY_RETENTION_DAYS:-30}
       - CORS_ORIGINS=http://localhost:5173,http://frontend:5173
@@ -45,6 +46,7 @@ services:
     volumes:
       - doc_raw:/app/app/data/raw
       - doc_processed:/app/app/data/processed
+      - model_cache:/app/model-cache
     depends_on:
       - keycloak
       - qdrant
@@ -69,3 +71,4 @@ volumes:
   qdrant_storage:
   doc_raw:
   doc_processed:
+  model_cache:

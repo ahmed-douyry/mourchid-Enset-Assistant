@@ -245,9 +245,11 @@ uv run python -m app.scripts.seed_index   # indexer les échantillons
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
-Les routes applicatives vérifient les JWT d'accès émis par Keycloak (signature, émetteur, audience, expiration et rôle). L'import, l'indexation, la suppression et les traces sont réservés au rôle `admin` du client `mourchid-api`. Les anciens index doivent être réindexés pour porter les permissions. Le protocole de sécurité et les résultats observés sont dans [security/README.md](security/README.md) et [security/rapport-red-team.md](security/rapport-red-team.md).
+Les routes applicatives vérifient les JWT d'accès émis par Keycloak (signature, émetteur, audience, expiration et rôle). L'import, l'indexation et la suppression de documents ainsi que les traces sont réservés au rôle `admin` du client `mourchid-api`. Les documents publics sont partagés entre les comptes. Seul un administrateur peut consulter les documents restreints. Les anciens index doivent être réindexés pour porter les permissions. Voir le [protocole du laboratoire](security/README.md) et le [rapport de sécurisation agentique](security/rapport-final-owasp-agentique.md).
 
-Le chat conserve les échanges dans `app/data/processed/chat_memory.sqlite3` (volume `doc_processed` avec Compose). Chaque conversation appartient au `sub` Keycloak du compte connecté : l'API refuse l'identifiant d'une autre personne. Les six derniers échanges de la conversation alimentent les questions suivantes, et l'interface recharge la dernière conversation à la reconnexion. Le bouton **Nouveau** démarre une conversation sans reprendre son contexte. L'historique est accessible via `GET /api/chat/history` ou `GET /api/chat/history?conversationId=...` avec un jeton valide.
+Le chat conserve les échanges dans `app/data/processed/chat_memory.sqlite3` (volume `doc_processed` avec Compose). Chaque conversation appartient au `sub` Keycloak du compte connecté, y compris face à un administrateur. À la reconnexion, l'interface recharge jusqu'à 100 échanges de la dernière conversation. Seules les six dernières **questions** sont reprises comme contexte non fiable, à raison de 500 caractères au plus par question. La recherche peut aussi reprendre les 300 premiers caractères de la dernière question. Les réponses restent consultables sans être réinjectées dans le modèle.
+
+Une conversation expire après **30 jours d'inactivité** par défaut (`CHAT_MEMORY_RETENTION_DAYS`, de 1 à 365). La purge a lieu lors des accès à SQLite. **Nouveau** démarre une conversation distincte et **Effacer** supprime la conversation affichée. L'API permet aussi d'effacer tout l'historique du compte. Ces actions ne purgent ni les traces techniques séparées ni les sauvegardes.
 
 Builds reproductibles (CI / Docker) :
 
@@ -291,7 +293,7 @@ Les outils appellent la même logique que `app/mcp/tools.py` (recherche corpus, 
 Variables principales dans `backend/.env` :
 
 ```env
-GROQ_API_KEY=une_cle_a_garder_secrete
+GROQ_API_KEY=
 LLM_PROVIDER=groq
 LLM_MODEL=openai/gpt-oss-20b
 KEYCLOAK_ISSUER=http://localhost:8080/realms/mourchid
@@ -341,6 +343,9 @@ Le Dockerfile backend copie `uv.lock` et utilise `uv sync --locked --no-dev`.
 | Méthode | Endpoint | Description |
 |---------|----------|-------------|
 | `POST` | `/api/chat` | Chat RAG agentic (réponse, `queryType`, citations, `confidenceScore`, `workflowTrace`, `model`, `sourcePolicy`). |
+| `GET` | `/api/chat/history` | Dernière conversation du compte, ou conversation choisie avec `?conversationId=...`. |
+| `DELETE` | `/api/chat/history/{conversation_id}` | Supprimer une conversation du compte. |
+| `DELETE` | `/api/chat/history` | Supprimer toutes les conversations du compte connecté. |
 | `POST` | `/api/documents/upload` | Upload d'un fichier. |
 | `GET`  | `/api/documents` | Liste + métadonnées + `chunkCount`. |
 | `POST` | `/api/documents/index` | Indexation / réindexation. |

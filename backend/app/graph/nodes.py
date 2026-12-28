@@ -8,6 +8,7 @@ from typing import Any
 from app.agents import citation_agent, comparison_agent, legal_reasoning_agent, procedure_agent, summary_agent, supervisor_agent, verification_agent
 from app.agents.retriever_agent import retrieve_for_query
 from app.graph.access import current_retrieval_role
+from app.graph.conditions import route_specialized
 from app.graph.state import LegalGraphState, trace_event
 from app.llm.local_llm import get_llm
 from app.llm.prompts import INSUFFICIENT_SOURCES_REPLY, OUT_OF_SCOPE_REPLY
@@ -35,13 +36,14 @@ async def classify_query(state: LegalGraphState) -> dict[str, Any]:
     )
     out: dict[str, Any] = {
         "query_type": res["query_type"],
-        "agent_decision": str(res.get("agent_decision", "")),
+        # Ne pas conserver les champs libres du modèle dans les traces.
+        "agent_decision": "none" if res["query_type"] == "out_of_scope" else route_specialized(res),
         "verification_attempts": int(state.get("verification_attempts") or 0),
     }
     out.update(
         trace_event(
             "classifyQuery",
-            res.get("reason", ""),
+            res["query_type"],
             {"query_type": res["query_type"]},
         ),
     )

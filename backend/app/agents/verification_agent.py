@@ -33,11 +33,12 @@ async def verify_answer(
     raw = await llm.complete(VERIFICATION_SYSTEM, user, temperature=0.0, json_mode=True)
     data = safe_parse_json(raw)
     status = data.get("status") or VerificationStatus.partial.value
-    if status not in {e.value for e in VerificationStatus}:
+    if not isinstance(status, str) or status not in {e.value for e in VerificationStatus}:
         status = VerificationStatus.partial.value
+    raw_confidence = data.get("confidence")
     try:
-        confidence = float(data.get("confidence") or 0.0)
-    except (TypeError, ValueError):
+        confidence = 0.0 if isinstance(raw_confidence, bool) else float(raw_confidence)
+    except (TypeError, ValueError, OverflowError):
         confidence = 0.0
     if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
         confidence = 0.0
