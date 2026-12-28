@@ -1,0 +1,226 @@
+name: DevOps et DevSecOps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Tests et dépendances Python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+          require-checksums: true
+          python-version: '3.11'
+          enable-cache: true
+      - name: Installer les dépendances verrouillées
+        run: uv sync --locked --group dev
+      - name: Tester le backend
+        run: |
+          mkdir -p ../ci-artifacts
+          uv run --no-sync pytest -q --junitxml=../ci-artifacts/pytest.xml
+      - name: Auditer les dépendances de production
+        run: |
+          uv sync --locked --no-dev
+          set +e
+          uvx --from pip-audit==2.10.1 pip-audit \
+            --path .venv/lib/python3.11/site-packages \
+            --progress-spinner off --format json \
+            --output ../ci-artifacts/pip-audit.json
+          status=$?
+          set -e
+          # 1 = vulnérabilités trouvées ; toute autre erreur interrompt la CI.
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          test -s ../ci-artifacts/pip-audit.json
+          .venv/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path('../ci-artifacts/pip-audit.json').read_text())
+          dependencies = report.get('dependencies', [])
+          findings = sum(len(item.get('vulns', [])) for item in dependencies)
+          summary = f"### pip-audit (environnement de production)\n\n{findings} avis dans {len(dependencies)} dépendances analysées. Voir l'artefact JSON pour la revue.\n"
+          Path(__import__('os').environ['GITHUB_STEP_SUMMARY']).open('a').write(summary)
+          PY
+      - name: Conserver les preuves Python
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-reports
+          path: ci-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  frontend:
+    name: Build et dépendances npm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Installer et compiler
+        run: |
+          npm ci
+          npm run build
+      - name: Auditer les dépendances npm
+        run: |
+          mkdir -p ../ci-artifacts
+          npm audit --audit-level=high --json > ../ci-artifacts/npm-audit.json
+          test -s ../ci-artifacts/npm-audit.json
+      - name: Conserver le rapport npm
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-report
+          path: ci-artifacts/npm-audit.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  static-security:
+    name: Secrets, code et configuration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+          require-checksums: true
+          python-version: '3.11'
+      - name: Contrôler le code Python avec Bandit
+        run: |
+          mkdir -p ci-artifacts
+          uvx --from bandit==1.9.4 bandit -q -r backend/app -lll -f json -o ci-artifacts/bandit-high.json
+      - name: Installer Trivy vérifié par SHA-256
+        run: |
+          bash security/ci/install-trivy.sh "$RUNNER_TEMP/mourchid-tools"
+          echo "$RUNNER_TEMP/mourchid-tools" >> "$GITHUB_PATH"
+      - name: Rechercher les secrets dans les fichiers suivis
+        run: |
+          trivy fs --scanners secret --skip-dirs .git --skip-dirs ci-artifacts \
+            --format json --output "$RUNNER_TEMP/trivy-secrets.json" .
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report = json.loads((Path(os.environ['RUNNER_TEMP']) / 'trivy-secrets.json').read_text())
+          count = sum(len(result.get('Secrets', [])) for result in report.get('Results', []))
+          print(f'Secrets détectés : {count}. Reproduire le scan localement pour les examiner.')
+          if count:
+              raise SystemExit(1)
+          PY
+      - name: Contrôler la configuration des conteneurs
+        run: |
+          trivy fs --scanners misconfig \
+            --checks-bundle-repository ghcr.io/aquasecurity/trivy-checks:1 \
+            --skip-dirs .git --skip-dirs ci-artifacts \
+            --severity HIGH,CRITICAL --exit-code 1 \
+            --format json --output ci-artifacts/trivy-config.json .
+          test -s ci-artifacts/trivy-config.json
+      - name: Vérifier Docker Compose sans secret réel
+        env:
+          GROQ_API_KEY: ci-placeholder
+          KEYCLOAK_ADMIN_PASSWORD: ci-placeholder
+        run: docker compose config --quiet
+      - name: Conserver les rapports statiques
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: static-security-reports
+          path: ci-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  container-security:
+    name: Images Docker et SBOM
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construire les images sans clés applicatives
+        run: |
+          docker build -t mourchid-backend:ci backend
+          docker build -t mourchid-frontend:ci frontend
+      - name: Vérifier le démarrage HTTP des images
+        run: |
+          backend_id=$(docker run --rm -d -p 127.0.0.1:18000:8000 \
+            -e GROQ_API_KEY=ci-placeholder mourchid-backend:ci)
+          trap 'docker stop "$backend_id" >/dev/null 2>&1 || true' EXIT
+          frontend_id=$(docker run --rm -d -p 127.0.0.1:15173:8080 mourchid-frontend:ci)
+          trap 'docker stop "$frontend_id" "$backend_id" >/dev/null 2>&1 || true' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-all-errors \
+            --retry-delay 2 http://127.0.0.1:18000/docs >/dev/null
+          curl --fail --silent --show-error --retry 15 --retry-all-errors \
+            --retry-delay 2 http://127.0.0.1:15173/ >/dev/null
+      - name: Installer Trivy vérifié par SHA-256
+        run: |
+          bash security/ci/install-trivy.sh "$RUNNER_TEMP/mourchid-tools"
+          echo "$RUNNER_TEMP/mourchid-tools" >> "$GITHUB_PATH"
+      - name: Analyser les images et produire les SBOM CycloneDX
+        run: |
+          mkdir -p ci-artifacts
+          for service in backend frontend; do
+            trivy image --db-repository ghcr.io/aquasecurity/trivy-db:2 \
+              --scanners vuln --severity HIGH,CRITICAL \
+              --format json --output "ci-artifacts/trivy-${service}.json" "mourchid-${service}:ci"
+            trivy image --format cyclonedx \
+              --output "ci-artifacts/sbom-${service}.cdx.json" "mourchid-${service}:ci"
+            test -s "ci-artifacts/trivy-${service}.json"
+            test -s "ci-artifacts/sbom-${service}.cdx.json"
+          done
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          lines = ['### Images Docker', '', '| Image | Avis hauts/critiques | Composants SBOM |', '| --- | ---: | ---: |']
+          for service in ('backend', 'frontend'):
+              report = json.loads(Path(f'ci-artifacts/trivy-{service}.json').read_text())
+              sbom = json.loads(Path(f'ci-artifacts/sbom-{service}.cdx.json').read_text())
+              findings = sum(len(item.get('Vulnerabilities', [])) for item in report.get('Results', []))
+              lines.append(f'| {service} | {findings} | {len(sbom.get("components", []))} |')
+          Path(os.environ['GITHUB_STEP_SUMMARY']).open('a').write('\n'.join(lines) + '\n')
+          PY
+      - name: Conserver les analyses des images
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: container-security-reports
+          path: ci-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14

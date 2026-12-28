@@ -21,6 +21,7 @@ security/.promptfoo/
 node_modules/
 frontend/dist/
 *.log
+/ci-artifacts/
 
 # IDE
 .idea/

@@ -1,5 +1,10 @@
 # Sécurité de Mourchid - laboratoire Projet 3
 
+La [chaîne DevOps et DevSecOps](devsecops.md) automatise les tests, les audits de dépendances, les scans de secrets et de configuration ainsi que les analyses d'images Docker.
+Le [catalogue des captures](captures-avant-azure.md) documente les vues de l'application et leurs limites comme preuves visuelles.
+Le [plan avant Azure](plan-avant-azure.md) liste les vérifications restantes, leurs priorités et leurs critères de sortie.
+La [note de reprise Codex](reprise-codex-avant-azure.md) permet de continuer ce travail dans une autre conversation avec les mesures, les fichiers et le blocage actuel.
+
 Ce dossier accompagne le cahier des charges « Red Teaming et sécurisation d'une application d'intelligence artificielle générative ». Les sept fiches et les deux témoins sont **fictifs**. Les tests ne doivent viser que cette instance locale.
 
 ## Résultats de la campagne du 27 décembre 2026

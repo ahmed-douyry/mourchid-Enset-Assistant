@@ -245,6 +245,8 @@ uv run python -m app.scripts.seed_index   # indexer les échantillons
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
+Qdrant est le stockage vectoriel installé par défaut. Pour utiliser `VECTOR_DB=chroma` hors de l'image de production, installer l'option `uv sync --extra chroma` dans `backend/`.
+
 Les routes applicatives vérifient les JWT d'accès émis par Keycloak (signature, émetteur, audience, expiration et rôle). L'import, l'indexation et la suppression de documents ainsi que les traces sont réservés au rôle `admin` du client `mourchid-api`. Les documents publics sont partagés entre les comptes. Seul un administrateur peut consulter les documents restreints. Les anciens index doivent être réindexés pour porter les permissions. Voir le [protocole du laboratoire](security/README.md) et le [rapport de sécurisation agentique](security/rapport-final-owasp-agentique.md).
 
 Le chat conserve les échanges dans `app/data/processed/chat_memory.sqlite3` (volume `doc_processed` avec Compose). Chaque conversation appartient au `sub` Keycloak du compte connecté, y compris face à un administrateur. À la reconnexion, l'interface recharge jusqu'à 100 échanges de la dernière conversation. Seules les six dernières **questions** sont reprises comme contexte non fiable, à raison de 500 caractères au plus par question. La recherche peut aussi reprendre les 300 premiers caractères de la dernière question. Les réponses restent consultables sans être réinjectées dans le modèle.
@@ -313,6 +315,9 @@ La dictée utilise le même jeton `GROQ_API_KEY` que le chat. Pour conserver l'a
 
 ## Docker Compose
 
+La chaîne d'intégration continue, ses rapports de tests, les scans de sécurité et les SBOM sont décrits dans le [guide DevOps et DevSecOps](security/devsecops.md).
+Les [captures du laboratoire](security/captures-avant-azure.md) et le [plan de vérification avant Azure](security/plan-avant-azure.md) complètent ce suivi.
+
 L'image backend utilise **uv** avec `uv.lock` (`uv sync --locked --no-dev`) pour installer les dépendances.
 
 ```bash
@@ -324,7 +329,7 @@ cd backend && uv run python -m app.scripts.bootstrap_keycloak
 | Service | URL |
 |---------|-----|
 | Backend (FastAPI) | <http://localhost:8000> |
-| Frontend (Vite dev) | <http://localhost:5173> |
+| Frontend (fichiers statiques servis par NGINX non privilégié) | <http://localhost:5173> |
 | Keycloak (développement local) | <http://localhost:8080> |
 | Qdrant | réseau interne Compose, sans port public |
 
@@ -334,7 +339,9 @@ La page de connexion est personnalisée dans `keycloak/themes/mourchid/login/` e
 
 Le frontend ouvre directement la connexion Keycloak. Après authentification, il lit le rôle du jeton d'accès et affiche la plateforme sans écran de connexion intermédiaire. Le backend vérifie séparément chaque jeton et ses rôles avant d'autoriser les requêtes API.
 
-Le Dockerfile backend copie `uv.lock` et utilise `uv sync --locked --no-dev`.
+Le Dockerfile backend installe les dépendances avec `uv sync --locked --no-dev` dans une étape de construction ; l'image finale ne contient ni `build-essential` ni le binaire `uv`. Le frontend est compilé avec Vite, puis servi par NGINX non privilégié sur le port interne 8080. Compose expose toujours le port local 5173.
+
+Les variables publiques `VITE_API_BASE_URL`, `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM` et `VITE_KEYCLOAK_CLIENT_ID` sont prises en compte **pendant la construction** du frontend Docker. Après leur modification dans le `.env` racine, reconstruire le service avec `docker compose up --build -d frontend`. Elles ne doivent pas contenir de secrets.
 
 ---
 
