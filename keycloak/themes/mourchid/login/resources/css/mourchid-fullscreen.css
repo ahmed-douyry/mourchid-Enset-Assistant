@@ -72,7 +72,7 @@ body#keycloak-bg {
   padding: clamp(28px, 4vw, 48px);
   background:
     linear-gradient(180deg, rgba(25, 18, 70, .33) 0%, rgba(29, 18, 77, .08) 44%, rgba(24, 16, 63, .78) 100%),
-    url("../img/campus-mourchid.png") center 55% / cover no-repeat;
+    url("../img/campus-mourchid.png") 43% center / cover no-repeat;
 }
 
 #kc-header-wrapper {
