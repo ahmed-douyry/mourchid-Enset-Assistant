@@ -22,7 +22,7 @@
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.18.8",
     "remark-gfm": "^4.0.1",
-    "tailwind-merge": "^2.5.4"
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@types/node": "^22.9.0",
