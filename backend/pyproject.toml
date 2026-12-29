@@ -20,8 +20,10 @@ dependencies = [
     "pypdf>=7.4.2",
     "numpy>=1.26.0",
     "mcp>=1.30.0,<2",
-    "chromadb>=0.5.0",
 ]
+
+[project.optional-dependencies]
+chroma = ["chromadb>=0.5.0"]
 
 [dependency-groups]
 dev = [
