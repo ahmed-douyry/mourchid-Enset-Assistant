@@ -18,7 +18,7 @@ def raw_dir() -> Path:
     return p
 
 
-async def save_upload(filename: str, data: bytes, *, access_level: str = "public") -> tuple[str, str]:
+async def save_upload(filename: str, data: bytes, *, access_level: str = "restricted") -> tuple[str, str]:
     if access_level not in ("public", "restricted"):
         raise ValueError("Niveau d'accès invalide")
     doc_id = str(uuid.uuid4())

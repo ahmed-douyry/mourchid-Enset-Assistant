@@ -149,7 +149,7 @@ export async function listDocuments(): Promise<DocumentItem[]> {
   return parse<DocumentItem[]>(res);
 }
 
-export async function uploadDocument(file: File, accessLevel: "public" | "restricted" = "public") {
+export async function uploadDocument(file: File, accessLevel: "public" | "restricted" = "restricted") {
   const fd = new FormData();
   fd.append("file", file);
   fd.append("access_level", accessLevel);

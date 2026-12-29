@@ -10,7 +10,7 @@ export function UploadDocument({ onUploaded }: { onUploaded: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
-  const [accessLevel, setAccessLevel] = useState<"public" | "restricted">("public");
+  const [accessLevel, setAccessLevel] = useState<"public" | "restricted">("restricted");
 
   const onFile = useCallback(
     async (f: File | null) => {

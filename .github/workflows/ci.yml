@@ -49,7 +49,7 @@ jobs:
             --output ../ci-artifacts/pip-audit.json
           status=$?
           set -e
-          # 1 = vulnérabilités trouvées ; toute autre erreur interrompt la CI.
+          # Les avis sont recensés dans le bilan avant le blocage.
           if [ "$status" -gt 1 ]; then exit "$status"; fi
           test -s ../ci-artifacts/pip-audit.json
           .venv/bin/python - <<'PY'
@@ -62,6 +62,7 @@ jobs:
           summary = f"### pip-audit (environnement de production)\n\n{findings} avis dans {len(dependencies)} dépendances analysées. Voir l'artefact JSON pour la revue.\n"
           Path(__import__('os').environ['GITHUB_STEP_SUMMARY']).open('a').write(summary)
           PY
+          exit "$status"
       - name: Conserver les preuves Python
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -163,8 +164,29 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  sonar:
+    name: SonarQube Community
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Démarrer le serveur éphémère
+        run: |
+          sudo sysctl -w vm.max_map_count=524288
+          docker compose -f compose.sonar.yaml up -d
+      - name: Contrôler la qualité
+        run: python3 security/ci/sonar.py
+      - name: Arrêter le serveur éphémère
+        if: always()
+        run: docker compose -f compose.sonar.yaml down -v
+
   container-security:
     name: Images Docker et SBOM
+    permissions:
+      contents: read
+      packages: write
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -175,7 +197,9 @@ jobs:
       - name: Construire les images sans clés applicatives
         run: |
           docker build -t mourchid-backend:ci backend
-          docker build -t mourchid-frontend:ci frontend
+          docker build -t mourchid-frontend:ci \
+            --build-arg VITE_API_BASE_URL=https://api.mourchid.172-160-251-3.sslip.io \
+            --build-arg VITE_KEYCLOAK_URL=https://auth.172-160-251-3.sslip.io frontend
       - name: Vérifier le démarrage HTTP des images
         run: |
           backend_id=$(docker run --rm -d -p 127.0.0.1:18000:8000 \
@@ -209,12 +233,19 @@ jobs:
           from pathlib import Path
 
           lines = ['### Images Docker', '', '| Image | Avis hauts/critiques | Composants SBOM |', '| --- | ---: | ---: |']
+          blocked = []
           for service in ('backend', 'frontend'):
               report = json.loads(Path(f'ci-artifacts/trivy-{service}.json').read_text())
               sbom = json.loads(Path(f'ci-artifacts/sbom-{service}.cdx.json').read_text())
               findings = sum(len(item.get('Vulnerabilities', [])) for item in report.get('Results', []))
+              for result in report['Results']:
+                  for item in result.get('Vulnerabilities', []):
+                      if item['Severity'] == 'CRITICAL' or (item['Severity'] == 'HIGH' and item.get('FixedVersion')):
+                          blocked.append((service, item['VulnerabilityID'], item['PkgName']))
               lines.append(f'| {service} | {findings} | {len(sbom.get("components", []))} |')
           Path(os.environ['GITHUB_STEP_SUMMARY']).open('a').write('\n'.join(lines) + '\n')
+          if blocked:
+              raise SystemExit(f'Avis bloquants : {blocked}')
           PY
       - name: Conserver les analyses des images
         if: always()
@@ -224,3 +255,27 @@ jobs:
           path: ci-artifacts/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Publier les images analysées sur GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          for service in backend frontend; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}/$service:$GITHUB_SHA"
+            docker tag "mourchid-$service:ci" "mourchid-$service:$GITHUB_SHA"
+            docker tag "mourchid-$service:ci" "$image"
+            docker push "$image"
+          done
+      - name: Préparer le transfert sans accès SSH du runner
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker save "mourchid-backend:$GITHUB_SHA" "mourchid-frontend:$GITHUB_SHA" | gzip -1 > "$RUNNER_TEMP/images.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: release-${{ github.sha }}
+          path: ${{ runner.temp }}/images.tar.gz
+          compression-level: 0
+          retention-days: 2

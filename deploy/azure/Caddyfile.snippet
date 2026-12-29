@@ -1,0 +1,13 @@
+mourchid.{$DOMAIN} {
+    import common
+    reverse_proxy mourchid-frontend:8080
+}
+
+api.mourchid.{$DOMAIN} {
+    import common
+    @internal path /docs /redoc /openapi.json /mcp /mcp/*
+    respond @internal 404
+    reverse_proxy mourchid-backend:8000 {
+        flush_interval -1
+    }
+}

@@ -1,0 +1,19 @@
+name: mourchid-quality
+services:
+  sonarqube:
+    image: sonarqube@sha256:823d10b1fb7b1524c9abd339f13caefbe52a5d1e26f5b3d436099b0aa7e941dc
+    container_name: mourchid-sonar
+    ports:
+      - "127.0.0.1:9000:9000"
+    environment:
+      SONAR_WEB_JAVAOPTS: "-Xms128m -Xmx512m"
+      SONAR_CE_JAVAOPTS: "-Xms128m -Xmx512m"
+      SONAR_SEARCH_JAVAOPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - data:/opt/sonarqube/data
+      - extensions:/opt/sonarqube/extensions
+    ulimits:
+      nofile: {soft: 131072, hard: 131072}
+volumes:
+  data:
+  extensions:
