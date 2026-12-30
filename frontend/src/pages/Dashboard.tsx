@@ -12,7 +12,7 @@ export function Dashboard() {
   const [health, setHealth] = useState("");
 
   useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
         const s = await getDashboardStats();
         setStats(s);

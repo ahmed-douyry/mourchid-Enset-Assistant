@@ -21,7 +21,7 @@ function cellToMarkdownList(cell: string): string {
   const bullets = lines.flatMap((line) => {
     if (/^[-*•]\s/.test(line)) return [line.replace(/^[-*•]\s*/, "")];
     if (/^\d+[\).]\s/.test(line)) return [line];
-    const parts = line.split(/\s+-\s+/).map((p) => p.trim()).filter(Boolean);
+    const parts = line.split(/\s-\s/).map((p) => p.trim()).filter(Boolean);
     if (parts.length > 1) return parts;
     return [line];
   });

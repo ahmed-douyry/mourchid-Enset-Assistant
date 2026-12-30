@@ -2,6 +2,7 @@
 # Lancer sur la VM après docker load. Ne toucher qu'aux deux services applicatifs.
 set -euo pipefail
 cd /opt/ebank/mourchid
+exec </dev/null
 exec 9>.release.lock
 flock -n 9 || exit 75
 sha=${1:?commit absent}
