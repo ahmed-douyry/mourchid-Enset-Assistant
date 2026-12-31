@@ -17,7 +17,7 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const img =
     variant === "icon" ? (
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-card ring-1 ring-violet-brand/15 dark:bg-slate-900/80">
+      <span className="brand-mark flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white p-0.5">
         <img
           src={BRAND_ICON_SRC}
           alt={BRAND_NAME}
@@ -39,7 +39,7 @@ export function BrandLogo({
     );
 
   const wrapClass = cn(
-    "flex min-w-0 items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-violet-brand/40",
+    "flex min-w-0 items-center gap-3 rounded-xl",
     variant === "full" && "w-full",
     variant === "full" && showTagline && "flex-col items-start gap-1",
     className,

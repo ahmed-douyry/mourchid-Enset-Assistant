@@ -58,3 +58,24 @@ def test_interface_and_model_history_limits(memory_db):
     assert chat_memory.recent_turns("alice", "conversation-a") == [
         {"question": f"Q{i}"} for i in range(95, 101)
     ]
+
+
+def test_conversation_search_and_title_keep_owner_scope(memory_db):
+    chat_memory.save_turn("alice", "older", "Une inscription", {"answer": "Réponse"})
+    chat_memory.save_turn("alice", "newer", "Modalités d’accès", {"answer": "Échange"})
+    chat_memory.save_turn("bob", "private", "Modalités confidentielles", {"answer": "B"})
+
+    page = chat_memory.list_conversations("alice", limit=1)
+    assert page["hasMore"]
+    assert page["items"][0]["conversationId"] == "newer"
+    assert chat_memory.list_conversations("alice", limit=1, offset=1)["items"][0]["conversationId"] == "older"
+    assert chat_memory.list_conversations("alice", "MODALITÉS")["items"][0]["conversationId"] == "newer"
+
+    with pytest.raises(chat_memory.ConversationNotFound):
+        chat_memory.rename_conversation("bob", "newer", "Nouveau titre")
+    chat_memory.rename_conversation("alice", "newer", "À consulter")
+    assert chat_memory.list_conversations("alice", "à CONSULTER")["items"][0]["title"] == "À consulter"
+    assert chat_memory.list_conversations("bob", "CONSULTER") == {"items": [], "hasMore": False}
+    assert chat_memory.load_history("alice", "newer")["turns"][0]["text"] == "Modalités d’accès"
+    chat_memory.delete_history("alice", "newer")
+    assert chat_memory.list_conversations("alice", "CONSULTER") == {"items": [], "hasMore": False}

@@ -99,6 +99,14 @@ async def test_chat_history_http_is_owned_by_keycloak_subject(monkeypatch, tmp_p
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         path = f"/api/chat/history/{conversation_id}"
         assert (await client.get("/api/chat/history")).status_code == 401
+        assert (await client.get("/api/chat/conversations")).status_code == 401
+        title_path = f"/api/chat/conversations/{conversation_id}/title"
+        assert (await client.get("/api/chat/conversations", headers=bob)).json()["items"] == []
+        assert (await client.post(title_path, json={"title": "Titre"}, headers=bob)).status_code == 404
+        assert (await client.post(title_path, json={"title": "  "}, headers=alice)).status_code == 422
+        assert (await client.post(title_path, json={"title": "Inscription"}, headers=alice)).json() == {"title": "Inscription"}
+        matching = await client.get("/api/chat/conversations", params={"query": "inscription"}, headers=alice)
+        assert matching.json()["items"][0]["conversationId"] == conversation_id
         assert (await client.get("/api/chat/history", params={"conversationId": conversation_id}, headers=bob)).status_code == 404
         assert (await client.delete(path, headers=bob)).status_code == 404
         assert len((await client.get("/api/chat/history", params={"conversationId": conversation_id}, headers=alice)).json()["turns"]) == 2

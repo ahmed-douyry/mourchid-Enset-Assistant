@@ -1,11 +1,11 @@
 {
-  "questions": 14,
+  "questions": 15,
   "documents_indexed": 7,
   "domains": {
     "legal_question": 11,
-    "procedure": 3
+    "procedure": 4
   },
   "verified_passed": 8,
-  "verified_total": 14,
+  "verified_total": 15,
   "last_queries": []
 }

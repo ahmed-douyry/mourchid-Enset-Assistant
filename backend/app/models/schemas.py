@@ -12,6 +12,7 @@ class ChatRequest(BaseModel):
 
     message: str = Field(..., min_length=1, max_length=4000)
     mode: Literal["simple", "detailed", "technical", "procedure"] = "detailed"
+    model: str | None = Field(None, min_length=1, max_length=128)
     conversation_id: str | None = Field(None, alias="conversationId", pattern=r"^[0-9a-fA-F-]{36}$")
     text_a: str | None = Field(None, alias="textA", max_length=8000)
     text_b: str | None = Field(None, alias="textB", max_length=8000)
@@ -21,6 +22,12 @@ class ChatRequest(BaseModel):
         max_length=8000,
         description="Texte à résumer si la question est un résumé",
     )
+
+
+class ConversationTitleRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    title: str = Field(..., min_length=1, max_length=100)
 
 
 class CitationItem(BaseModel):

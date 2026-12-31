@@ -48,3 +48,16 @@ async def test_groq_quota_is_explicit(monkeypatch):
     settings = Settings(_env_file=None, GROQ_API_KEY="test-only-key")
     with pytest.raises(local_llm.GroqRateLimitError):
         await local_llm.GroqLLM(settings).complete("système", "question")
+
+
+@pytest.mark.asyncio
+async def test_model_options_intersect_provider_catalogue_and_config(monkeypatch):
+    settings = Settings(_env_file=None, GROQ_API_KEY="test-only-key", LLM_MODEL="default", CHAT_GROQ_MODELS="alternate, retired")
+    client_class = httpx.AsyncClient
+    monkeypatch.setattr(local_llm.httpx, "AsyncClient", lambda **kwargs: client_class(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"data": [
+            {"id": "default", "active": True}, {"id": "alternate"}, {"id": "retired", "active": False}, {"id": "unconfigured"},
+        ]})), **kwargs,
+    ))
+    assert await local_llm.available_chat_models(settings) == ("default", "alternate")
+    assert await local_llm.available_chat_models(Settings(_env_file=None, GROQ_API_KEY="")) == ()

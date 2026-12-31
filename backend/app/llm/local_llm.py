@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from importlib.util import find_spec
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -119,8 +124,56 @@ class LlamaCppLLM(BaseLLM):
         return (out["choices"][0]["text"] or "").strip()
 
 
+_chat_model: ContextVar[str | None] = ContextVar("mourchid_chat_model", default=None)
+
+
+def supported_chat_models(settings: Settings) -> tuple[str, ...]:
+    if settings.llm_provider != "groq":
+        return (settings.llm_model,)
+    extra = (value.strip() for value in settings.chat_groq_models.split(","))
+    return tuple(dict.fromkeys(model for model in (settings.llm_model, *extra) if model))
+
+
+async def available_chat_models(settings: Settings) -> tuple[str, ...]:
+    supported = supported_chat_models(settings)
+    if settings.llm_provider == "llamacpp":
+        if settings.llamacpp_model_path and Path(settings.llamacpp_model_path).is_file() and find_spec("llama_cpp"):
+            return supported
+        return ()
+
+    headers = settings.groq_request_headers()
+    if not headers:
+        return ()
+    try:
+        async with httpx.AsyncClient(timeout=3.0, headers=headers) as client:
+            response = await client.get(f"{GROQ_API_ROOT}/models")
+            response.raise_for_status()
+            catalogue = response.json()
+    except (httpx.HTTPError, ValueError):
+        return ()
+    entries = catalogue.get("data") if isinstance(catalogue, dict) else None
+    if not isinstance(entries, list):
+        return ()
+    active = {
+        entry["id"] for entry in entries
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str) and entry.get("active") is not False
+    }
+    return tuple(model for model in supported if model in active)
+
+
+@contextmanager
+def selected_chat_model(model: str) -> Iterator[None]:
+    token = _chat_model.set(model)
+    try:
+        yield
+    finally:
+        _chat_model.reset(token)
+
+
 def get_llm(settings: Settings | None = None) -> BaseLLM:
     s = settings or get_settings()
+    if settings is None and (model := _chat_model.get()) is not None:
+        s = s.model_copy(update={"llm_model": model})
     if s.llm_provider == "llamacpp":
         return LlamaCppLLM(s)
     return GroqLLM(s)

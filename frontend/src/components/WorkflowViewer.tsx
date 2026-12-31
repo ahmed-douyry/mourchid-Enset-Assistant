@@ -1,72 +1,58 @@
-import { motion } from "framer-motion";
-import { CheckCircle2, Circle, Loader2 } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  BookOpen, Braces, CheckCheck, FileSearch, GitBranch, ListFilter, ListTree, MessageSquare, Quote, ShieldCheck, type LucideIcon,
+} from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusPill, type StatusVariant } from "@/components/ui/status-pill";
+import { workflowStepLabel } from "@/lib/presentation";
 import type { WorkflowTraceItem } from "@/types";
-import { cn } from "@/lib/utils";
 
-const STEP_LABELS: Record<string, string> = {
-  classifyQuery: "1. Analyse & classification de la demande",
-  retrieveDocuments: "2. Recherche dans le corpus ENSET (RAG)",
-  rerankDocuments: "3. Tri & sélection des passages pertinents",
-  routeToSpecializedAgent: "4. Orientation vers l'agent spécialisé",
-  academicAnswer: "5. Rédaction de la réponse académique",
-  procedureAnalysis: "5. Analyse de la démarche administrative",
-  summaryAnalysis: "5. Synthèse du document",
-  comparisonAnalysis: "5. Comparaison des filières / documents",
-  citationGeneration: "6. Génération des citations & sources",
-  verification: "7. Vérification anti-hallucination",
-  finalResponse: "8. Réponse finale",
+const styles: Record<string, { icon: LucideIcon; tone: string }> = {
+  classifyQuery: { icon: ListFilter, tone: "blue" },
+  retrieveDocuments: { icon: FileSearch, tone: "cyan" },
+  rerankDocuments: { icon: ListTree, tone: "cyan" },
+  routeToSpecializedAgent: { icon: GitBranch, tone: "violet" },
+  academicAnswer: { icon: MessageSquare, tone: "violet" },
+  procedureAnalysis: { icon: ListTree, tone: "violet" },
+  summaryAnalysis: { icon: BookOpen, tone: "violet" },
+  comparisonAnalysis: { icon: BookOpen, tone: "violet" },
+  citationGeneration: { icon: Quote, tone: "amber" },
+  verification: { icon: ShieldCheck, tone: "mint" },
+  finalResponse: { icon: CheckCheck, tone: "mint" },
 };
 
-function stepLabel(step: string): string {
-  return STEP_LABELS[step] || step;
-}
+const verificationStatuses: Record<string, { label: string; status: StatusVariant }> = {
+  passed: { label: "Vérifiée", status: "done" },
+  partial: { label: "Partielle", status: "warning" },
+  failed: { label: "Non vérifiée", status: "error" },
+};
 
 export function WorkflowViewer({ trace }: { trace: WorkflowTraceItem[] }) {
   if (!trace.length) {
-    return (
-      <div className="flex h-[420px] items-center justify-center rounded-2xl border border-dashed border-border text-sm text-muted">
-        Chargez une trace pour visualiser le pipeline
-      </div>
-    );
+    return <EmptyState className="min-h-44 py-5" icon={ListTree} title="Aucune étape à afficher" description="Sélectionnez une trace pour consulter les étapes enregistrées." />;
   }
 
   return (
-    <ScrollArea className="h-[420px] rounded-2xl border border-border bg-surface p-4">
-      <ol className="relative space-y-0">
-        {trace.map((t, i) => {
-          const isLast = i === trace.length - 1;
-          const done = !isLast;
-          return (
-            <li key={i} className="relative flex gap-4 pb-8 last:pb-0">
-              {!isLast ? <span className="absolute left-[11px] top-6 h-full w-px bg-border" /> : null}
-              <div
-                className={cn(
-                  "relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border",
-                  done ? "border-success bg-success/10 text-success" : "border-accent bg-accent-soft text-accent",
-                )}
-              >
-                {done ? (
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                ) : isLast ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Circle className="h-3.5 w-3.5" />
-                )}
+    <ol className="ml-1">
+      {trace.map((item, index) => {
+        const { icon: Icon, tone } = Object.hasOwn(styles, item.step) ? styles[item.step] : { icon: Braces, tone: "blue" };
+        const verification = item.step === "verification" && item.detail && Object.hasOwn(verificationStatuses, item.detail)
+          ? verificationStatuses[item.detail] : null;
+        return (
+          <li key={`${item.step}-${index}`} className="relative flex items-start gap-3 pb-3 last:pb-0">
+            {index < trace.length - 1 && <span className="absolute bottom-0 left-[17px] top-8 w-0.5 rounded-full bg-gradient-to-b from-primary/45 to-border" aria-hidden="true" />}
+            <span className="aurora-icon relative z-10 mt-1 h-9 w-9 rounded-xl" data-tone={tone}>
+              <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+            </span>
+            <div className="aurora-feature min-w-0 flex-1 rounded-xl border p-3" data-tone={tone}>
+              <div className="flex flex-wrap items-start justify-between gap-1.5">
+                <h3 className="text-[15px] font-bold [overflow-wrap:anywhere]">{workflowStepLabel(item.step)}</h3>
+                <StatusPill {...(verification ?? { label: `Étape ${index + 1}` })} />
               </div>
-              <motion.div
-                initial={{ opacity: 0, x: 8 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.05 }}
-                className="min-w-0 flex-1 rounded-xl border border-border bg-surface-muted/40 p-3"
-              >
-                <p className="text-sm font-semibold text-foreground">{stepLabel(t.step)}</p>
-                {t.detail ? <p className="mt-1 text-xs text-muted">{t.detail}</p> : null}
-              </motion.div>
-            </li>
-          );
-        })}
-      </ol>
-    </ScrollArea>
+              {item.detail && !verification && <p className="mt-1 text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">{item.detail}</p>}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

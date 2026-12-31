@@ -1,8 +1,7 @@
 :root {
-  --mourchid-violet: #6b21a8;
-  --mourchid-indigo: #4f46e5;
-  --mourchid-text: #111827;
-  --mourchid-muted: #667085;
+  --mourchid-blue: #1847b1;
+  --mourchid-text: #17223b;
+  --mourchid-gradient: linear-gradient(120deg, #0758cc, #4335d2);
 }
 
 html,
@@ -18,9 +17,9 @@ body#keycloak-bg {
   margin: 0;
   padding: 0;
   background:
-    radial-gradient(circle at 8% 12%, rgba(167, 139, 250, .22), transparent 30%),
-    radial-gradient(circle at 95% 88%, rgba(59, 130, 246, .16), transparent 35%),
-    #f3f4f8;
+    radial-gradient(ellipse at 96% 0%, rgba(168, 221, 242, .42), transparent 56%),
+    radial-gradient(ellipse at 0% 100%, rgba(194, 186, 250, .32), transparent 60%),
+    #e8edf6;
   color: var(--mourchid-text);
   font-family: Inter, "Segoe UI", Arial, sans-serif;
 }
@@ -30,21 +29,21 @@ body#keycloak-bg {
   inset: 0;
   height: 100vh;
   height: 100dvh;
-  width: 100vw;
+  width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-content: stretch;
   max-width: none;
   margin: 0;
-  padding: 0;
+  padding: clamp(8px, 1.2vw, 18px);
   overflow: hidden;
 }
 
 .pf-v5-c-login__container {
   display: grid !important;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "main header" !important;
+  grid-template-columns: var(--mourchid-login-columns, minmax(0, 1fr) minmax(0, 1fr)) !important;
+  grid-template-rows: var(--mourchid-login-rows, minmax(0, 1fr));
+  grid-template-areas: var(--mourchid-login-areas, "main header") !important;
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -54,10 +53,10 @@ body#keycloak-bg {
   gap: 0;
   justify-content: stretch;
   overflow: hidden;
-  border: 0;
-  border-radius: 0;
-  background: #fff;
-  box-shadow: none;
+  border: 1px solid rgba(255, 255, 255, .8);
+  border-radius: 24px;
+  background: #f8fbff;
+  box-shadow: 0 12px 32px rgba(30, 58, 110, .12);
 }
 
 #kc-header {
@@ -71,7 +70,7 @@ body#keycloak-bg {
   margin: 0;
   padding: clamp(28px, 4vw, 48px);
   background:
-    linear-gradient(180deg, rgba(25, 18, 70, .33) 0%, rgba(29, 18, 77, .08) 44%, rgba(24, 16, 63, .78) 100%),
+    linear-gradient(180deg, rgba(17, 35, 83, .44) 0%, rgba(17, 35, 83, .06) 44%, rgba(19, 27, 73, .83) 100%),
     url("../img/campus-mourchid.png") 43% center / cover no-repeat;
 }
 
@@ -84,7 +83,7 @@ body#keycloak-bg {
   padding: 12px 18px;
   border: 1px solid rgba(255, 255, 255, .40);
   border-radius: 16px;
-  background: rgba(30, 27, 75, .48);
+  background: rgba(19, 34, 76, .72);
   box-shadow: 0 8px 28px rgba(15, 10, 50, .16);
   color: #fff !important;
   font-size: clamp(18px, 2vw, 25px);
@@ -131,7 +130,7 @@ html[lang^="en"] #kc-header::after {
   padding: clamp(36px, 5.2vw, 78px);
   overflow-y: auto;
   border: 0;
-  background: #fff;
+  background: radial-gradient(ellipse at 5% 0%, #e9f3ff, transparent 60%), #f8fbff;
   box-shadow: none;
 }
 
@@ -146,26 +145,96 @@ html[lang^="en"] #kc-header::after {
 }
 
 .pf-v5-c-login__main-header {
-  display: block;
+  display: grid;
+  grid-template: "logo brand locale" auto "title title title" auto / auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px 12px;
   border-top: 0;
 }
 
+.pf-v5-c-login__main-header::before {
+  content: "";
+  grid-area: logo;
+  width: 62px;
+  height: 44px;
+  border: 1px solid #d5deef;
+  border-radius: 12px;
+  background: #fff url("../img/enset-logo.png") center / 62px auto no-repeat;
+  box-shadow: 0 2px 8px rgba(30, 58, 110, .08);
+}
+
+.pf-v5-c-login__main-header::after {
+  content: "Mourchid";
+  grid-area: brand;
+  color: var(--mourchid-text);
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+}
+
+.pf-v5-c-login__main-header-utilities {
+  grid-area: locale;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+}
+
+.pf-v5-c-login .pf-v5-c-login__main-header-utilities > .pf-v5-c-form-control {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #8192ae;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--mourchid-blue);
+  box-shadow: 0 2px 8px rgba(30, 58, 110, .08);
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.pf-v5-c-login .pf-v5-c-login__main-header-utilities > .pf-v5-c-form-control::before {
+  content: "\f0ac";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 900 18px / 1 "Font Awesome 5 Free";
+  pointer-events: none;
+}
+
+.pf-v5-c-login .pf-v5-c-login__main-header-utilities > .pf-v5-c-form-control::after {
+  content: none;
+}
+
+.pf-v5-c-login .pf-v5-c-login__main-header-utilities > .pf-v5-c-form-control:hover {
+  border-color: var(--mourchid-blue);
+  background: #edf3ff;
+}
+
+.pf-v5-c-login .pf-v5-c-login__main-header-utilities > .pf-v5-c-form-control:focus-within {
+  outline: 2px solid #1748bb;
+  outline-offset: 2px;
+}
+
+#login-select-toggle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
 #kc-page-title {
+  grid-area: title;
   margin: 0 0 18px;
   color: var(--mourchid-text);
   font-size: clamp(26px, 2.7vw, 36px);
   font-weight: 750;
   letter-spacing: -.04em;
   line-height: 1.15;
-}
-
-#kc-page-title::before {
-  content: "";
-  display: block;
-  width: 220px;
-  height: 48px;
-  margin-bottom: 42px;
-  background: url("../img/mourchid-logo.svg") left center / contain no-repeat;
 }
 
 #kc-form-login .pf-v5-c-form__label,
@@ -175,22 +244,52 @@ html[lang^="en"] #kc-header::after {
   font-weight: 650;
 }
 
+.pf-v5-c-login .pf-v5-c-form-control::before,
+.pf-v5-c-login .pf-v5-c-form-control::after {
+  border: 0;
+}
+
+.pf-v5-c-login .pf-v5-c-form-control {
+  padding: 0;
+  overflow: visible;
+  background-color: transparent;
+}
+
 #kc-form-login input[type="text"],
 #kc-form-login input[type="email"],
 #kc-form-login input[type="password"] {
   min-height: 52px;
-  border: 1px solid #dedbea;
+  border: 1px solid #8192ae;
   border-radius: 13px;
-  background: #faf9ff;
+  background: #fff;
   color: var(--mourchid-text);
   font-size: 15px;
   box-shadow: none;
 }
 
+#kc-form-login #password {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+#password-show-password {
+  min-height: 52px;
+  border: 1px solid #8192ae;
+  border-inline-start: 0;
+  border-start-end-radius: 13px;
+  border-end-end-radius: 13px;
+  background: #edf3ff;
+  color: var(--mourchid-blue);
+}
+
+#password-show-password::after {
+  border: 0;
+}
+
 #kc-form-login input:focus-visible,
 #kc-form-login button:focus-visible,
 .pf-v5-c-login a:focus-visible {
-  outline: 3px solid rgba(124, 58, 237, .42);
+  outline: 2px solid #1748bb;
   outline-offset: 2px;
 }
 
@@ -199,11 +298,11 @@ html[lang^="en"] #kc-header::after {
   margin-top: 10px;
   border: 0;
   border-radius: 13px;
-  background: linear-gradient(110deg, #6b21a8, #7c3aed 55%, #3b82f6);
+  background: var(--mourchid-gradient);
   color: #fff;
   font-size: 15px;
   font-weight: 700;
-  box-shadow: 0 12px 22px rgba(107, 33, 168, .19);
+  box-shadow: 0 5px 14px rgba(36, 72, 176, .26);
 }
 
 #kc-login:hover {
@@ -211,7 +310,7 @@ html[lang^="en"] #kc-header::after {
 }
 
 .pf-v5-c-login a {
-  color: var(--mourchid-violet);
+  color: var(--mourchid-blue);
   font-weight: 600;
 }
 
@@ -223,8 +322,8 @@ html[lang^="en"] #kc-header::after {
 
 @media (max-width: 800px) {
   .pf-v5-c-login__container {
-    grid-template-columns: minmax(0, 1fr) !important;
-    grid-template-areas: "main" !important;
+    grid-template-columns: var(--mourchid-login-columns, minmax(0, 1fr)) !important;
+    grid-template-areas: var(--mourchid-login-areas, "main") !important;
   }
 
   #kc-header {
@@ -235,9 +334,6 @@ html[lang^="en"] #kc-header::after {
     padding: 30px 26px;
   }
 
-  #kc-page-title::before {
-    margin-bottom: 26px;
-  }
 }
 
 @media (max-width: 480px) {
@@ -249,9 +345,7 @@ html[lang^="en"] #kc-header::after {
     font-size: 24px;
   }
 
-  #kc-page-title::before {
-    max-width: 100%;
-    height: 38px;
-    margin-bottom: 20px;
+  .pf-v5-c-login__main-header {
+    row-gap: 18px;
   }
 }

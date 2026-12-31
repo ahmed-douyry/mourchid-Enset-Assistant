@@ -1,59 +1,36 @@
 import { motion } from "framer-motion";
-import { Bot } from "lucide-react";
+import { Bot, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const PHASE_LABELS: Record<string, string> = {
+const phaseLabels: Record<string, string> = {
   analyze: "Analyse en cours",
   search: "Recherche dans les documents",
   agents: "Coordination des agents",
   verify: "Vérification des sources",
-  synth: "L'agent prépare la réponse",
+  synth: "Préparation de la réponse",
 };
 
-function AnimatedDots() {
-  return (
-    <span className="inline-flex w-6 gap-0.5" aria-hidden>
-      {[0, 1, 2].map((i) => (
-        <motion.span
-          key={i}
-          className="inline-block h-1 w-1 rounded-full bg-violet-brand dark:bg-violet-300"
-          animate={{ opacity: [0.25, 1, 0.25] }}
-          transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
-        />
-      ))}
-    </span>
-  );
-}
-
-export function AgentTypingIndicator({
-  phase,
-  className,
-}: {
+export function AgentTypingIndicator({ phase, label, className }: {
   phase?: string | null;
+  label?: string;
   className?: string;
 }) {
-  const label = (phase && PHASE_LABELS[phase]) || "L'agent prépare la réponse";
+  const message = (phase && phaseLabels[phase]) || label || "En attente de la réponse…";
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      className={cn("flex gap-3", className)}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className={cn("flex items-center gap-2 sm:gap-3", className)}
     >
-      <motion.div
-        animate={{ scale: [1, 1.04, 1] }}
-        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface ring-2 ring-violet-brand/20 dark:bg-surface-muted"
-      >
-        <Bot className="h-4 w-4 text-violet-brand" />
-      </motion.div>
-      <div className="rounded-3xl bg-surface px-5 py-3.5 shadow-soft ring-1 ring-border/40 dark:bg-surface-muted/80">
-        <p className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-200">
-          <span>{label}</span>
-          <AnimatedDots />
-        </p>
-      </div>
+      <span className="aurora-icon h-8 w-8 rounded-lg sm:h-9 sm:w-9" data-tone="violet">
+        <Bot className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <p className="flex items-center gap-2 rounded-xl border bg-surface-muted px-3 py-2 text-sm text-foreground" role="status">
+        <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
+        {message}
+      </p>
     </motion.div>
   );
 }

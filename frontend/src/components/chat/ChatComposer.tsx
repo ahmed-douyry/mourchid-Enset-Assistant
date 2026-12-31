@@ -1,35 +1,42 @@
-import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Send, Sparkles } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { ArrowUp, Cpu, Loader2, Mic, SlidersHorizontal, Square } from "lucide-react";
+import { Select, type SelectOption } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { VoiceVisualizer } from "@/components/chat/VoiceVisualizer";
 import { transcribeAudio } from "@/services/api";
 import { cn } from "@/lib/utils";
 import type { ChatMode } from "@/types";
 
-const PROMPTS = [
-  "Quelles sont les filières du cycle ingénieur de l'ENSET ?",
-  "Comment m'inscrire à l'ENSET Mohammedia ?",
-  "Comment déposer une demande de bourse ?",
-  "Quels sont les clubs de l'ENSET ?",
-  "Quels sont les emplois du temps ?",
+export const CHAT_PROMPTS = [
+  { label: "Filières", question: "Quelles sont les filières du cycle ingénieur de l'ENSET ?" },
+  { label: "S’inscrire", question: "Comment m'inscrire à l'ENSET Mohammedia ?" },
+  { label: "Bourses", question: "Comment déposer une demande de bourse ?" },
+  { label: "Clubs", question: "Quels sont les clubs de l'ENSET ?" },
+  { label: "Horaires", question: "Quels sont les emplois du temps ?" },
 ];
 
-const MODES: { id: ChatMode; label: string }[] = [
-  { id: "simple", label: "Simple" },
-  { id: "detailed", label: "Détaillé" },
-  { id: "technical", label: "Technique" },
-  { id: "procedure", label: "Procédure" },
+const MODES: SelectOption<ChatMode>[] = [
+  { value: "simple", label: "Simple" },
+  { value: "detailed", label: "Détaillé" },
+  { value: "technical", label: "Technique" },
+  { value: "procedure", label: "Procédure" },
 ];
 
 export function ChatComposer({
-  onSend,
-  busy,
+  onSend, busy, inputRef, text, setText, mode, onModeChange, model, models, onModelChange, modelStatus,
 }: {
-  onSend: (msg: string, mode: ChatMode) => Promise<void>;
+  onSend: (msg: string) => Promise<void>;
   busy: boolean;
+  inputRef: RefObject<HTMLTextAreaElement>;
+  text: string;
+  setText: Dispatch<SetStateAction<string>>;
+  mode: ChatMode;
+  onModeChange: (mode: ChatMode) => void;
+  model: string;
+  models: readonly SelectOption<string>[];
+  onModelChange: (model: string) => void;
+  modelStatus: string;
 }) {
-  const [text, setText] = useState("");
-  const [mode, setMode] = useState<ChatMode>("detailed");
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [micSupported, setMicSupported] = useState(false);
@@ -38,14 +45,33 @@ export function ChatComposer({
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const mediaRef = useRef<MediaStream | null>(null);
+  const active = useRef(true);
 
   useEffect(() => {
+    active.current = true;
     setMicSupported(
       typeof MediaRecorder !== "undefined" &&
         typeof navigator !== "undefined" &&
         !!navigator.mediaDevices?.getUserMedia,
     );
+    return () => {
+      active.current = false;
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        recorder.onstop = null;
+        recorder.stop();
+      }
+      cleanupStream(mediaRef.current);
+    };
   }, []);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(Math.max(input.scrollHeight, 64), 144)}px`;
+  }, [inputRef, text]);
 
   function cleanupStream(s: MediaStream | null) {
     s?.getTracks().forEach((t) => t.stop());
@@ -56,6 +82,11 @@ export function ChatComposer({
     setMicError(null);
     try {
       const media = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!active.current) {
+        cleanupStream(media);
+        return;
+      }
+      mediaRef.current = media;
       setStream(media);
       chunksRef.current = [];
       const recorder = new MediaRecorder(media);
@@ -64,6 +95,8 @@ export function ChatComposer({
       };
       recorder.onstop = async () => {
         cleanupStream(media);
+        mediaRef.current = null;
+        if (!active.current) return;
         setStream(null);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
         chunksRef.current = [];
@@ -71,21 +104,26 @@ export function ChatComposer({
         setTranscribing(true);
         try {
           const transcript = (await transcribeAudio(blob)).trim();
+          if (!active.current) return;
           if (transcript) {
-            setText((prev) => (prev ? `${prev} ${transcript}` : transcript));
+            setText((prev) => (prev ? `${prev} ${transcript}` : transcript).slice(0, 4000));
           } else {
             setMicError("Aucune parole détectée.");
           }
         } catch (err) {
-          setMicError(err instanceof Error ? err.message : "Transcription impossible.");
+          if (active.current) setMicError(err instanceof Error ? err.message : "Transcription impossible.");
         } finally {
-          setTranscribing(false);
+          if (active.current) setTranscribing(false);
         }
       };
       recorderRef.current = recorder;
       recorder.start();
       setRecording(true);
     } catch {
+      cleanupStream(mediaRef.current);
+      mediaRef.current = null;
+      if (!active.current) return;
+      setStream(null);
       setMicError("Accès au micro refusé ou indisponible. Autorisez le microphone.");
       setRecording(false);
     }
@@ -108,75 +146,49 @@ export function ChatComposer({
   }
 
   return (
-    <div className="shrink-0 space-y-3 rounded-t-3xl bg-surface/95 p-4 shadow-[0_-8px_24px_rgb(107_33_168/0.06)] backdrop-blur-md">
-      <div className="flex flex-wrap gap-2">
-        {PROMPTS.map((q) => (
-          <button
-            key={q}
-            type="button"
-            disabled={busy}
-            onClick={() => setText(q)}
-            className="rounded-full border border-violet-brand/30 bg-surface px-3 py-1.5 text-xs text-violet-brand transition hover:bg-accent-soft disabled:opacity-50"
-          >
-            {q}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-muted">Niveau</span>
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            disabled={busy}
-            onClick={() => setMode(m.id)}
-            className={cn(
-              "rounded-full px-3 py-1 text-xs font-medium transition",
-              mode === m.id
-                ? "bg-gradient-brand text-white shadow-soft"
-                : "bg-surface-muted text-muted hover:text-foreground",
-            )}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-
+    <div className="chat-composer-wrap mx-auto w-full max-w-4xl shrink-0 space-y-2">
       <VoiceVisualizer stream={stream} />
       {transcribing ? (
-        <p className="flex items-center gap-2 text-xs font-medium text-violet-brand">
+        <p className="notice" data-state="info" role="status">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           Transcription en cours…
         </p>
       ) : null}
-      {micError ? <p className="text-xs text-danger">{micError}</p> : null}
+      {micError ? <p className="notice" data-state="error" role="alert">{micError}</p> : null}
 
       <form
-        className="flex items-end gap-2 rounded-2xl border border-violet-brand/20 bg-surface p-2 shadow-soft focus-within:ring-2 focus-within:ring-violet-brand/30"
+        className="chat-composer"
         onSubmit={async (e) => {
           e.preventDefault();
           const msg = text.trim();
           if (!msg || busy) return;
           if (recording) stopRecording();
           setText("");
-          await onSend(msg, mode);
+          await onSend(msg);
         }}
       >
         <textarea
+          ref={inputRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           disabled={busy}
           rows={2}
-          placeholder="Posez votre question académique (filières, inscription, bourse, stage…)"
-          className="min-h-[52px] flex-1 resize-none bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted focus:outline-none disabled:opacity-50"
+          maxLength={4000}
+          aria-label="Votre question académique"
+          placeholder="Posez votre question à Mourchid…"
+          className="block w-full min-w-0 resize-none bg-transparent px-3 py-2 text-[15px] leading-relaxed text-foreground placeholder:text-muted focus:outline-none disabled:opacity-60"
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               e.currentTarget.form?.requestSubmit();
             }
           }}
         />
+        <div className="flex min-h-10 min-w-0 flex-wrap items-center gap-1.5 border-t border-border/75 px-1.5 pt-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <Select compact label="Modèle LLM" value={model} options={models} onChange={onModelChange} icon={Cpu} disabled={busy} placeholder={modelStatus} className="max-w-[11rem] flex-1 sm:flex-none" />
+            <Select compact label="Niveau de réponse" value={mode} options={MODES} onChange={onModeChange} icon={SlidersHorizontal} disabled={busy} className="w-[5.25rem] shrink-0 sm:w-28" />
+          </div>
         {micSupported ? (
           <button
             type="button"
@@ -185,19 +197,19 @@ export function ChatComposer({
             title={recording ? "Arrêter et transcrire" : "Parler (dictée vocale)"}
             aria-label={recording ? "Arrêter et transcrire" : "Parler (dictée vocale)"}
             className={cn(
-              "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition disabled:opacity-50",
+              "flex h-9 w-8 shrink-0 items-center justify-center rounded-lg transition-colors disabled:opacity-50",
               recording
-                ? "bg-danger text-white animate-pulse"
-                : "border border-violet-brand/30 bg-surface text-violet-brand hover:bg-accent-soft",
+                ? "bg-danger/15 text-danger"
+                : "text-primary hover:bg-accent-soft",
             )}
           >
-            {transcribing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
+            {transcribing ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : recording ? <Square className="h-4 w-4" aria-hidden="true" /> : <Mic className="h-[18px] w-[18px]" aria-hidden="true" />}
           </button>
         ) : null}
-        <Button type="submit" disabled={busy || !text.trim()} className="h-11 shrink-0 gap-2 rounded-xl bg-gradient-brand border-0">
-          {busy ? <Sparkles className="h-4 w-4 animate-pulse" /> : <Send className="h-4 w-4" />}
-          Envoyer
+        <Button type="submit" disabled={busy || !text.trim()} aria-label="Envoyer" title="Envoyer" size="icon" className="h-9 w-9 shrink-0 rounded-xl">
+          {busy ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : <ArrowUp className="h-[18px] w-[18px]" aria-hidden="true" />}
         </Button>
+        </div>
       </form>
     </div>
   );

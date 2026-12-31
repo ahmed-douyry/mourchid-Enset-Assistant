@@ -27,6 +27,14 @@ async def upload_document(file: UploadFile = File(...), access_level: str = Form
     return DocumentUploadResponse(document_id=doc_id, filename=name, status="uploaded")
 
 
+@router.get("/documents/options")
+async def get_document_options(principal: Principal = Depends(require_admin)) -> dict:
+    return {
+        "extensions": document_service.DOCUMENT_EXTENSIONS,
+        "maxUploadBytes": get_settings().max_upload_bytes,
+    }
+
+
 @router.get("/documents", response_model=list[DocumentItem], response_model_by_alias=True)
 async def get_documents(principal: Principal = Depends(current_principal)) -> list[DocumentItem]:
     return [d for d in document_service.list_documents() if can_read(d.metadata, principal)]

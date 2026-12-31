@@ -12,6 +12,9 @@ from app.rag.indexer import delete_document, delete_vectors_by_document_id, inde
 from app.services import stats_service
 
 
+DOCUMENT_EXTENSIONS = (".pdf", ".md", ".txt")
+
+
 def raw_dir() -> Path:
     p = get_settings().resolved_data_dir / "raw"
     p.mkdir(parents=True, exist_ok=True)
@@ -23,7 +26,7 @@ async def save_upload(filename: str, data: bytes, *, access_level: str = "restri
         raise ValueError("Niveau d'accès invalide")
     doc_id = str(uuid.uuid4())
     safe_name = Path(filename).name
-    if Path(safe_name).suffix.lower() not in (".pdf", ".txt", ".md"):
+    if Path(safe_name).suffix.lower() not in DOCUMENT_EXTENSIONS:
         raise ValueError("Type de document non autorisé")
     if safe_name.lower().endswith(".pdf") and not data.startswith(b"%PDF-"):
         raise ValueError("PDF invalide")

@@ -5,13 +5,23 @@ type Theme = "light" | "dark";
 const ThemeContext = createContext<{ theme: Theme; toggle: () => void } | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem("lda-theme") as Theme) || "light");
+  const [theme, setTheme] = useState<Theme>(() => {
+    try {
+      return localStorage.getItem("lda-theme") === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  });
 
   useEffect(() => {
     const root = document.documentElement;
     if (theme === "dark") root.classList.add("dark");
     else root.classList.remove("dark");
-    localStorage.setItem("lda-theme", theme);
+    try {
+      localStorage.setItem("lda-theme", theme);
+    } catch {
+      // The theme still applies for this session.
+    }
   }, [theme]);
 
   const value = useMemo(

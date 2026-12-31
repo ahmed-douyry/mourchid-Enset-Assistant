@@ -3,12 +3,10 @@ import { cn } from "@/lib/utils";
 export function PageContainer({
   children,
   className,
-  wide,
   flush,
 }: {
   children: React.ReactNode;
   className?: string;
-  wide?: boolean;
   flush?: boolean;
 }) {
   return (
@@ -17,9 +15,9 @@ export function PageContainer({
         "w-full",
         flush
           ? "flex h-full min-h-0 flex-1 flex-col overflow-hidden"
-          : "min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden",
-        !flush && "px-5 py-6 md:px-8 md:py-8",
-        wide ? "max-w-none" : !flush && "mx-auto max-w-7xl",
+          : "min-h-0 min-w-0 flex-1 flex-col overflow-auto",
+        !flush && "pb-4 md:pb-6",
+        !flush && "mx-auto",
         className,
       )}
     >

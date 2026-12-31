@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Bot, User } from "lucide-react";
+import { Bot } from "lucide-react";
 import { LegalMarkdown } from "@/components/chat/LegalMarkdown";
 import { ResponseMeta } from "@/components/chat/ResponseMeta";
 import { cn } from "@/lib/utils";
@@ -22,28 +22,26 @@ export function MessageCard({
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("flex gap-3", isUser ? "flex-row-reverse" : "flex-row")}
+      className={cn("flex min-w-0 gap-2 sm:gap-3", isUser ? "flex-row-reverse" : "flex-row")}
     >
-      <div
-        className={cn(
-          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-soft ring-2 ring-white/20",
-          isUser ? "bg-gradient-brand text-white" : "bg-surface text-violet-brand ring-border/30",
-        )}
-      >
-        {isUser ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
-      </div>
+      {!isUser && (
+        <span className="aurora-icon h-8 w-8 rounded-xl sm:h-9 sm:w-9" data-tone="violet">
+          <Bot className="h-4 w-4" aria-hidden="true" />
+        </span>
+      )}
 
-      <div className={cn("flex max-w-[min(100%,720px)] flex-col gap-2", isUser ? "items-end" : "items-start")}>
+      <div className={cn("flex min-w-0 flex-col gap-1.5", isUser ? "max-w-[88%] items-end" : "max-w-[calc(100%-2.5rem)] items-start sm:max-w-[calc(100%-3rem)]")}>
+        <span className="px-1 text-xs font-semibold text-muted">{isUser ? "Vous" : "Mourchid"}</span>
         <div
           className={cn(
-            "w-full rounded-3xl px-5 py-4 shadow-soft",
+            "w-full rounded-2xl border px-3 py-3 [overflow-wrap:anywhere] sm:px-5",
             isUser
-              ? "bg-gradient-user text-white"
-              : "bg-surface ring-1 ring-border/40 dark:bg-surface-muted/80",
+              ? "rounded-tr-md border-transparent bg-gradient-user text-white"
+              : "rounded-tl-md bg-surface-muted/65",
           )}
         >
           {isUser ? (
-            <p className="text-sm leading-relaxed">{content}</p>
+            <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{content}</p>
           ) : (
             <LegalMarkdown content={content} streaming={streaming} />
           )}

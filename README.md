@@ -321,7 +321,7 @@ Les [captures du laboratoire](security/captures-avant-azure.md) et le [plan de v
 L'image backend utilise **uv** avec `uv.lock` (`uv sync --locked --no-dev`) pour installer les dépendances.
 
 ```bash
-cp .env.example .env   # renseigner GROQ_API_KEY et un KEYCLOAK_ADMIN_PASSWORD fort
+cp .env.example .env   # définir un KEYCLOAK_ADMIN_PASSWORD fort et renseigner GROQ_API_KEY si disponible
 docker compose up --build -d
 cd backend && uv run python -m app.scripts.bootstrap_keycloak
 ```
@@ -333,7 +333,7 @@ cd backend && uv run python -m app.scripts.bootstrap_keycloak
 | Keycloak (développement local) | <http://localhost:8080> |
 | Qdrant | réseau interne Compose, sans port public |
 
-Compose exige `GROQ_API_KEY` et `KEYCLOAK_ADMIN_PASSWORD` dans le `.env` racine. Le script crée `student-demo` et `admin-demo`, assigne leurs rôles et place leurs mots de passe aléatoires dans `.keycloak-demo-users` (ignoré par Git, mode 600). La clé Groq n'est transmise qu'au backend. Keycloak utilise `start-dev` et sa base locale pour la démonstration ; un déploiement partagé exige HTTPS et une base persistante adaptée.
+Compose exige `KEYCLOAK_ADMIN_PASSWORD` dans le `.env` racine. L'application démarre avec `GROQ_API_KEY` vide. Le chat génératif et la dictée via Groq nécessitent une clé valide, transmise uniquement au backend. Le script crée `student-demo` et `admin-demo`, assigne leurs rôles et place leurs mots de passe aléatoires dans `.keycloak-demo-users` (ignoré par Git, mode 600). Keycloak utilise `start-dev` et sa base locale pour la démonstration. Un déploiement partagé exige HTTPS et une base persistante adaptée.
 
 La page de connexion est personnalisée dans `keycloak/themes/mourchid/login/` et occupe toute la fenêtre : formulaire centré à gauche et photo de campus à droite, chacun sur 50 % de la largeur. La photo couvre sa section sans déformation. Sur mobile, le formulaire prend toute la largeur et la photo est masquée. La page ne défile pas ; si la fenêtre est très basse, le formulaire peut défiler dans sa section pour rester accessible. Le thème est monté dans le conteneur Keycloak. Après une modification du thème, relancer `docker compose up -d --force-recreate keycloak`, puis `cd backend && uv run python -m app.scripts.bootstrap_keycloak` pour appliquer aussi le thème à un realm déjà existant (l'import initial ne réécrit pas un realm persistant).
 

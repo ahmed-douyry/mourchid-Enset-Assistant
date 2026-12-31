@@ -27,6 +27,9 @@ export default {
           teal: "rgb(var(--accent-teal) / <alpha-value>)",
         },
         border: "rgb(var(--border) / <alpha-value>)",
+        control: "rgb(var(--control-border) / <alpha-value>)",
+        focus: "rgb(var(--focus) / <alpha-value>)",
+        "gold-soft": "rgb(var(--gold-soft) / <alpha-value>)",
         muted: {
           DEFAULT: "rgb(var(--text-muted) / <alpha-value>)",
           foreground: "rgb(var(--text-muted) / <alpha-value>)",
@@ -44,6 +47,7 @@ export default {
       boxShadow: {
         soft: "var(--shadow-soft)",
         card: "var(--shadow-card)",
+        action: "var(--shadow-action)",
       },
       keyframes: {
         fadeIn: {

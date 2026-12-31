@@ -15,12 +15,38 @@ export async function getCurrentUser(): Promise<{ role: "admin" | "student" }> {
   return parse(res);
 }
 
-export async function getChatHistory(conversationId?: string): Promise<{
+export type ConversationSummary = {
+  conversationId: string;
+  title: string;
+  updatedAt: string;
+};
+
+export async function getChatOptions(signal?: AbortSignal) {
+  const res = await authenticatedFetch(`${API}/api/chat/options`, { signal });
+  return parse<{ defaultModel: string; models: string[] }>(res);
+}
+
+export async function listConversations(query: string, offset: number, signal?: AbortSignal) {
+  const params = new URLSearchParams({ query, offset: String(offset) });
+  const res = await authenticatedFetch(`${API}/api/chat/conversations?${params}`, { signal });
+  return parse<{ items: ConversationSummary[]; hasMore: boolean }>(res);
+}
+
+export async function renameConversation(id: string, title: string) {
+  const res = await authenticatedFetch(`${API}/api/chat/conversations/${encodeURIComponent(id)}/title`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  return parse<{ title: string }>(res);
+}
+
+export async function getChatHistory(conversationId?: string, signal?: AbortSignal): Promise<{
   conversationId: string | null;
   turns: { role: "user" | "assistant"; text: string; data?: ChatResponse }[];
 }> {
   const query = conversationId ? `?conversationId=${encodeURIComponent(conversationId)}` : "";
-  const res = await authenticatedFetch(`${API}/api/chat/history${query}`);
+  const res = await authenticatedFetch(`${API}/api/chat/history${query}`, { signal });
   return parse(res);
 }
 
@@ -42,6 +68,7 @@ async function parse<T>(res: Response): Promise<T> {
 export async function postChat(body: {
   message: string;
   mode: string;
+  model?: string;
   conversationId?: string;
   textA?: string;
   textB?: string;
@@ -53,6 +80,7 @@ export async function postChat(body: {
     body: JSON.stringify({
       message: body.message,
       mode: body.mode,
+      model: body.model,
       conversationId: body.conversationId,
       textA: body.textA,
       textB: body.textB,
@@ -74,16 +102,20 @@ export async function streamChat(
   body: {
     message: string;
     mode: string;
+    model?: string;
     conversationId?: string;
   },
   handlers: StreamHandlers,
+  signal?: AbortSignal,
 ): Promise<void> {
   const res = await authenticatedFetch(`${API}/api/chat/stream`, {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     body: JSON.stringify({
       message: body.message,
       mode: body.mode,
+      model: body.model,
       conversationId: body.conversationId,
     }),
   });
@@ -149,12 +181,47 @@ export async function listDocuments(): Promise<DocumentItem[]> {
   return parse<DocumentItem[]>(res);
 }
 
-export async function uploadDocument(file: File, accessLevel: "public" | "restricted" = "restricted") {
-  const fd = new FormData();
-  fd.append("file", file);
-  fd.append("access_level", accessLevel);
-  const res = await authenticatedFetch(`${API}/api/documents/upload`, { method: "POST", body: fd });
-  return parse<{ document_id: string; filename: string; status: string }>(res);
+export type DocumentOptions = { extensions: string[]; maxUploadBytes: number };
+
+export async function getDocumentOptions(signal?: AbortSignal) {
+  const res = await authenticatedFetch(`${API}/api/documents/options`, { signal });
+  return parse<DocumentOptions>(res);
+}
+
+type UploadedDocument = { documentId: string; filename: string; status: string };
+
+export async function uploadDocument(
+  file: File,
+  accessLevel: "public" | "restricted" = "restricted",
+  onProgress?: (progress: number | null) => void,
+) {
+  const token = await getAccessToken();
+  const body = new FormData();
+  body.append("file", file);
+  body.append("access_level", accessLevel);
+  return new Promise<UploadedDocument>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `${API}/api/documents/upload`);
+    request.setRequestHeader("Authorization", `Bearer ${token}`);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+    };
+    request.upload.onload = () => onProgress?.(1);
+    request.onload = () => {
+      if (request.status < 200 || request.status >= 300) {
+        reject(new Error(request.responseText || request.statusText));
+        return;
+      }
+      try {
+        resolve(JSON.parse(request.responseText) as UploadedDocument);
+      } catch {
+        reject(new Error("Réponse d’importation illisible"));
+      }
+    };
+    request.onerror = () => reject(new Error("Connexion interrompue"));
+    request.onabort = () => reject(new Error("Importation interrompue"));
+    request.send(body);
+  });
 }
 
 export async function indexDocuments(body: { document_ids?: string[]; reindex_all?: boolean }) {

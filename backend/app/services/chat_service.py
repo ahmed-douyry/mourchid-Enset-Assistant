@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from app.config import get_settings
-from app.llm.local_llm import GroqRateLimitError
+from app.llm.local_llm import GroqRateLimitError, selected_chat_model, supported_chat_models
 
 logger = logging.getLogger(__name__)
 from app.graph.legal_workflow import graph
@@ -63,10 +63,22 @@ def _map_trace(raw: list[dict[str, Any]]) -> list[WorkflowTraceItem]:
     return items
 
 
+class UnsupportedChatModel(ValueError):
+    pass
+
+
+def resolve_chat_model(body: ChatRequest) -> str:
+    settings = get_settings()
+    if body.model is not None and body.model not in supported_chat_models(settings):
+        raise UnsupportedChatModel
+    return body.model or settings.llm_model
+
+
 async def run_chat(body: ChatRequest, principal: Principal | None = None) -> ChatResponse:
     if principal is None or not principal.subject:
         raise ValueError("Identité utilisateur requise")
     settings = get_settings()
+    model = resolve_chat_model(body)
     conv = body.conversation_id or str(uuid.uuid4())
     history = await asyncio.to_thread(chat_memory.recent_turns, principal.subject, conv) if body.conversation_id else []
     initial: dict[str, Any] = {
@@ -79,7 +91,7 @@ async def run_chat(body: ChatRequest, principal: Principal | None = None) -> Cha
         "context_text": body.context_text,
         "chat_history": history,
     }
-    with authenticated_graph_access(principal):
+    with authenticated_graph_access(principal), selected_chat_model(model):
         result = await graph.ainvoke(initial)
     trace = result.get("workflow_trace") or []
     try:
@@ -103,7 +115,7 @@ async def run_chat(body: ChatRequest, principal: Principal | None = None) -> Cha
         citations=citations,
         confidence_score=float(result.get("confidence_score") or 0.0),
         workflow_trace=_map_trace(trace),
-        llm_model=settings.llm_model,
+        llm_model=model,
         source_policy="groq-api" if settings.llm_provider == "groq" else "local-llamacpp",
         conversation_id=conv,
     )

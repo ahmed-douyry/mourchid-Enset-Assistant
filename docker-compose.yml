@@ -29,9 +29,10 @@ services:
     environment:
       - QDRANT_URL=http://qdrant:6333
       - QDRANT_COLLECTION=${QDRANT_COLLECTION:-enset_academic}
-      - GROQ_API_KEY=${GROQ_API_KEY:?Définir GROQ_API_KEY dans .env}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
       - LLM_PROVIDER=groq
       - LLM_MODEL=${LLM_MODEL:-openai/gpt-oss-20b}
+      - CHAT_GROQ_MODELS=${CHAT_GROQ_MODELS:-}
       - TRANSCRIPTION_PROVIDER=${TRANSCRIPTION_PROVIDER:-groq}
       - TRANSCRIPTION_MODEL=${TRANSCRIPTION_MODEL:-whisper-large-v3-turbo}
       - TRANSCRIPTION_LANGUAGE=${TRANSCRIPTION_LANGUAGE:-fr}

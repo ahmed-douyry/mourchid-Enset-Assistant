@@ -19,6 +19,7 @@ class Settings(BaseSettings):
 
     groq_api_key: SecretStr = Field(default=SecretStr(""), alias="GROQ_API_KEY")
     llm_model: str = Field(default="openai/gpt-oss-20b", alias="LLM_MODEL")
+    chat_groq_models: str = Field(default="", alias="CHAT_GROQ_MODELS")
     llm_provider: Literal["groq", "llamacpp"] = Field(default="groq", alias="LLM_PROVIDER")
     llamacpp_model_path: str = Field(default="", alias="LLAMACPP_MODEL_PATH")
     llamacpp_n_ctx: int = Field(default=4096, alias="LLAMACPP_N_CTX")

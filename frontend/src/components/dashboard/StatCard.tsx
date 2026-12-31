@@ -2,35 +2,24 @@ import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-export function StatCard({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  accent = "accent",
-}: {
+export function StatCard({ label, value, detail, icon: Icon, tone = "blue" }: {
   label: string;
   value: string | number;
-  hint?: string;
+  detail?: string;
   icon: LucideIcon;
-  accent?: "accent" | "gold" | "primary";
+  tone?: string;
 }) {
-  const iconBg = {
-    accent: "bg-accent-soft text-violet-700 dark:text-violet-300",
-    gold: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
-    primary: "bg-violet-50 text-violet-800 dark:bg-violet-950/50 dark:text-violet-200",
-  }[accent];
-
   return (
-    <Card className="h-full transition-shadow hover:shadow-card">
-      <CardContent className="flex h-full items-start justify-between gap-4 p-5">
+    <Card data-tone={tone} className="aurora-feature h-full">
+      <CardContent className="flex h-full min-h-20 items-center gap-3 p-3 sm:px-4">
+        <span className="aurora-icon h-11 w-11 rounded-xl">
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-600 dark:text-slate-400">{label}</p>
-          <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">{value}</p>
-          {hint ? <p className="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{hint}</p> : null}
-        </div>
-        <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", iconBg)}>
-          <Icon className="h-5 w-5" />
+          <p className="text-sm font-semibold text-muted">{label}</p>
+          <p className={cn("mt-1 font-bold leading-tight tracking-tight text-foreground [overflow-wrap:anywhere]", detail ? "text-base" : "text-[1.75rem] tabular-nums")} title={detail}>
+            {value}
+          </p>
         </div>
       </CardContent>
     </Card>

@@ -41,6 +41,10 @@ def _connect() -> Iterator[sqlite3.Connection]:
         );
         CREATE INDEX IF NOT EXISTS conversations_user_updated
             ON conversations(user_id, updated_at DESC);
+        CREATE TABLE IF NOT EXISTS conversation_titles (
+            conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
+            title TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS turns (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -124,6 +128,39 @@ def load_history(user_id: str, conversation_id: str | None = None) -> dict[str, 
             {"role": "assistant", "text": response["answer"], "data": response},
         ))
     return {"conversationId": conversation_id, "turns": turns}
+
+
+def list_conversations(user_id: str, query: str = "", limit: int = 30, offset: int = 0) -> dict[str, Any]:
+    with _connect() as connection:
+        connection.create_function("casefold", 1, lambda value: (value or "").casefold(), deterministic=True)
+        rows = connection.execute("""
+            SELECT c.id AS conversationId,
+                   COALESCE(ct.title, (
+                       SELECT substr(question, 1, 100) FROM turns
+                       WHERE conversation_id = c.id ORDER BY id ASC LIMIT 1
+                   ), 'Conversation') AS title,
+                   strftime('%Y-%m-%dT%H:%M:%SZ', c.updated_at) AS updatedAt
+            FROM conversations c
+            LEFT JOIN conversation_titles ct ON ct.conversation_id = c.id
+            WHERE c.user_id = ?
+              AND (? = '' OR instr(casefold(ct.title), ?) > 0 OR EXISTS (
+                  SELECT 1 FROM turns t
+                  WHERE t.conversation_id = c.id AND instr(casefold(t.question), ?) > 0
+              ))
+            ORDER BY c.updated_at DESC, c.rowid DESC
+            LIMIT ? OFFSET ?
+        """, (user_id, query, query.casefold(), query.casefold(), limit + 1, offset)).fetchall()
+    return {"items": [dict(row) for row in rows[:limit]], "hasMore": len(rows) > limit}
+
+
+def rename_conversation(user_id: str, conversation_id: str, title: str) -> None:
+    with _connect() as connection:
+        if not _owned(connection, user_id, conversation_id):
+            raise ConversationNotFound
+        connection.execute("""
+            INSERT INTO conversation_titles(conversation_id, title) VALUES (?, ?)
+            ON CONFLICT(conversation_id) DO UPDATE SET title = excluded.title
+        """, (conversation_id, title))
 
 
 def delete_history(user_id: str, conversation_id: str | None = None) -> int:

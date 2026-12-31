@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, MotionConfig } from "framer-motion";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
+import { Button } from "@/components/ui/button";
 import { PageTransition } from "@/components/ui/page-transition";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { Chat } from "@/pages/Chat";
@@ -15,13 +16,13 @@ import { Workflow } from "@/pages/Workflow";
 import { getCurrentRole, initializeAuth, logout } from "@/services/auth";
 
 const PAGE_META: Record<string, { title: string; subtitle?: string }> = {
-  "/": { title: "Accueil", subtitle: "Espace de recherche académique IA" },
-  "/chat": { title: "Chat académique", subtitle: "Assistant multi-agent avec sources ENSET" },
-  "/documents": { title: "Documents", subtitle: "Corpus académique et indexation RAG" },
-  "/workflow": { title: "Workflow", subtitle: "Orchestration multi-agent" },
-  "/dashboard": { title: "Dashboard", subtitle: "Vue d'ensemble du système" },
-  "/quiz": { title: "Quiz concours", subtitle: "Entraînement par filière pour le concours d'accès" },
-  "/summary": { title: "Résumé docs", subtitle: "Synthèse structurée de documents académiques" },
+  "/": { title: "Accueil", subtitle: "Espace académique ENSET" },
+  "/chat": { title: "Assistant académique", subtitle: "Questions et réponses sourcées" },
+  "/documents": { title: "Documents", subtitle: "Bibliothèque et indexation du corpus" },
+  "/workflow": { title: "Workflow multi-agent", subtitle: "Traces et étapes d’exécution" },
+  "/dashboard": { title: "Tableau de bord", subtitle: "Statistiques et état des services" },
+  "/quiz": { title: "Quiz concours", subtitle: "Entraînement par filière" },
+  "/summary": { title: "Résumé de documents", subtitle: "Synthèse de textes académiques" },
 };
 
 function pageMeta(path: string) {
@@ -31,31 +32,46 @@ function pageMeta(path: string) {
 
 function Shell({ role, onLogout }: { role: "admin" | "student"; onLogout: () => void }) {
   const loc = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("mourchid.sidebar.collapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("mourchid.sidebar.collapsed", String(collapsed));
+    } catch {
+      // Local storage can be disabled by the browser.
+    }
+  }, [collapsed]);
   const meta = pageMeta(loc.pathname);
 
   return (
-    <div className="shell-app flex h-full gap-3 p-3 md:gap-4 md:p-4">
+    <div className="shell-app" data-rail-collapsed={collapsed}>
+      <a href="#contenu" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">
+        Aller au contenu
+      </a>
+      <Topbar title={meta.title} subtitle={meta.subtitle} />
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} role={role} onLogout={onLogout} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 md:gap-4">
-        <Topbar title={meta.title} subtitle={meta.subtitle} />
-        <main className="main-surface flex min-h-0 flex-1 flex-col overflow-hidden">
-          <AnimatePresence mode="wait">
-            <PageTransition key={loc.pathname}>
-              <Routes location={loc}>
-                <Route path="/" element={<Home role={role} />} />
-                <Route path="/chat" element={<Chat />} />
-                <Route path="/documents" element={role === "admin" ? <Documents role={role} /> : <Navigate to="/" replace />} />
-                <Route path="/workflow" element={role === "admin" ? <Workflow /> : <Navigate to="/" replace />} />
-                <Route path="/dashboard" element={role === "admin" ? <Dashboard /> : <Navigate to="/" replace />} />
-                <Route path="/quiz" element={<Quiz />} />
-                <Route path="/summary" element={<Summary />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </PageTransition>
-          </AnimatePresence>
-        </main>
-      </div>
+      <main id="contenu" tabIndex={-1} className="main-surface flex min-h-0 min-w-0 flex-col">
+        <AnimatePresence mode="wait">
+          <PageTransition key={loc.pathname}>
+            <Routes location={loc}>
+              <Route path="/" element={<Home role={role} />} />
+              <Route path="/chat" element={<Chat />} />
+              <Route path="/documents" element={role === "admin" ? <Documents role={role} /> : <Navigate to="/" replace />} />
+              <Route path="/workflow" element={role === "admin" ? <Workflow /> : <Navigate to="/" replace />} />
+              <Route path="/dashboard" element={role === "admin" ? <Dashboard /> : <Navigate to="/" replace />} />
+              <Route path="/quiz" element={<Quiz />} />
+              <Route path="/summary" element={<Summary />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </PageTransition>
+        </AnimatePresence>
+      </main>
     </div>
   );
 }
@@ -81,21 +97,23 @@ export default function App() {
   }, []);
 
   return (
-    <ThemeProvider>
-      {auth.status === "ready" ? (
-        <BrowserRouter>
-          <Shell role={auth.role} onLogout={() => { setAuth({ status: "loading" }); void logout(); }} />
-        </BrowserRouter>
-      ) : auth.status === "error" ? (
-        <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-6 text-center">
-          <p className="text-sm text-red-500" role="alert">{auth.message}</p>
-          <button className="rounded-lg bg-accent px-5 py-3 text-white" type="button" onClick={() => window.location.reload()}>Réessayer</button>
-        </div>
-      ) : (
-        <div className="flex min-h-screen items-center justify-center bg-background" aria-label="Chargement de Mourchid">
-          <span className="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden="true" />
-        </div>
-      )}
-    </ThemeProvider>
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        {auth.status === "ready" ? (
+          <BrowserRouter>
+            <Shell role={auth.role} onLogout={() => { setAuth({ status: "loading" }); void logout(); }} />
+          </BrowserRouter>
+        ) : auth.status === "error" ? (
+          <div className="shell-app flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+            <p className="rounded-xl border bg-surface p-4 text-sm text-danger" role="alert">{auth.message}</p>
+            <Button type="button" onClick={() => window.location.reload()}>Réessayer</Button>
+          </div>
+        ) : (
+          <div className="shell-app flex min-h-screen items-center justify-center" aria-label="Chargement de Mourchid">
+            <span className="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden="true" />
+          </div>
+        )}
+      </ThemeProvider>
+    </MotionConfig>
   );
 }
