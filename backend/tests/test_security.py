@@ -281,9 +281,11 @@ async def test_dashboard_counts_only_visible_indexed_documents(monkeypatch, toke
     monkeypatch.setattr(routes_stats, "load_registry", lambda _: {"documents": docs})
     monkeypatch.setattr(routes_stats, "load_stats", lambda: {})
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        for role, count in (("student", 1), ("admin", 3)):
-            response = await client.get("/api/stats/dashboard", headers={"Authorization": f"Bearer {tokens(role)}"})
-            assert response.json()["documentsIndexed"] == count
+        student = await client.get("/api/stats/dashboard", headers={"Authorization": f"Bearer {tokens('student')}"})
+        assert student.status_code == 403
+        admin = await client.get("/api/stats/dashboard", headers={"Authorization": f"Bearer {tokens('admin')}"})
+        assert admin.status_code == 200
+        assert admin.json()["documentsIndexed"] == 3
 
 
 @pytest.mark.asyncio

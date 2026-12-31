@@ -50,7 +50,7 @@ export function Sidebar({ collapsed, onToggle, role, onLogout }: { collapsed: bo
       </div>
 
       <nav className="flex-1 space-y-1.5 px-3">
-        {links.filter((l) => role === "admin" || l.to !== "/workflow").map((l) => {
+        {links.filter((l) => role === "admin" || !["/documents", "/workflow", "/dashboard"].includes(l.to)).map((l) => {
           const active = loc.pathname === l.to;
           const Icon = l.icon;
           return (

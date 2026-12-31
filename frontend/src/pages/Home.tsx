@@ -10,6 +10,7 @@ import {
   Shield,
   Sparkles,
   Upload,
+  ListChecks,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
@@ -31,12 +32,14 @@ const quickActions = [
   { to: "/chat", label: "Poser une question", icon: MessageSquare },
   { to: "/documents", label: "Importer un document", icon: Upload },
   { to: "/workflow", label: "Voir le workflow", icon: GitBranch },
+  { to: "/quiz", label: "Préparer un concours", icon: ListChecks },
+  { to: "/summary", label: "Résumer un texte", icon: BookOpen },
 ];
 
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0 }, show: { opacity: 1 } };
 
-export function Home() {
+export function Home({ role }: { role: "admin" | "student" }) {
   return (
     <PageContainer className="space-y-10 pb-10">
       <section className="relative isolate rounded-3xl bg-gradient-hero p-8 text-white shadow-card md:p-12">
@@ -65,15 +68,17 @@ export function Home() {
                   <ArrowRight className="h-4 w-4 text-violet-600" />
                 </Button>
               </Link>
-              <Link to="/documents">
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="gap-2 border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                >
-                  Corpus <FileText className="h-4 w-4" />
-                </Button>
-              </Link>
+              {role === "admin" && (
+                <Link to="/documents">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="gap-2 border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                  >
+                    Corpus <FileText className="h-4 w-4" />
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
           <Card className="border-white/20 bg-white/95 shadow-card backdrop-blur dark:border-white/10 dark:bg-slate-900/90">
@@ -87,7 +92,7 @@ export function Home() {
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-2">
-              {quickActions.map((a) => (
+              {quickActions.filter((a) => role === "admin" || !["/documents", "/workflow"].includes(a.to)).map((a) => (
                 <Link
                   key={a.to}
                   to={a.to}

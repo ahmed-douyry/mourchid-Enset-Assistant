@@ -43,11 +43,11 @@ function Shell({ role, onLogout }: { role: "admin" | "student"; onLogout: () => 
           <AnimatePresence mode="wait">
             <PageTransition key={loc.pathname}>
               <Routes location={loc}>
-                <Route path="/" element={<Home />} />
+                <Route path="/" element={<Home role={role} />} />
                 <Route path="/chat" element={<Chat />} />
-                <Route path="/documents" element={<Documents role={role} />} />
+                <Route path="/documents" element={role === "admin" ? <Documents role={role} /> : <Navigate to="/" replace />} />
                 <Route path="/workflow" element={role === "admin" ? <Workflow /> : <Navigate to="/" replace />} />
-                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/dashboard" element={role === "admin" ? <Dashboard /> : <Navigate to="/" replace />} />
                 <Route path="/quiz" element={<Quiz />} />
                 <Route path="/summary" element={<Summary />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

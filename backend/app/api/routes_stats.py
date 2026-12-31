@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends
 
-from app.security import Principal, can_read, current_principal
+from app.security import Principal, can_read, require_admin
 
 from app.config import get_settings
 from app.rag.indexer import load_registry
@@ -12,7 +12,7 @@ router = APIRouter(tags=["stats"])
 
 
 @router.get("/stats/dashboard")
-async def dashboard_stats(principal: Principal = Depends(current_principal)) -> dict:
+async def dashboard_stats(principal: Principal = Depends(require_admin)) -> dict:
     s = get_settings()
     stats = load_stats()
     reg = load_registry(s)
